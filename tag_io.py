@@ -171,7 +171,7 @@ def import_tags(root, path, mode='add', on_missing='error', dry_run=False):
             res.fail('import', e, 'AFS-TIO-001')
         return res
     res = OpResult(ok=len(assign))
-    res.notes.append(f'{len(assign)} frame, {len(crop_assign)} crop khusus, {len(to_create)} karakter baru, mode {mode}')
+    res.notes.append(f'{len(assign)} frames, {len(crop_assign)} crop tag overrides, {len(to_create)} new characters, mode: {mode}')
     if dry_run:
         return res
     core.backup_database(root, 'preimport')

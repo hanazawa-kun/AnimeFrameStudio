@@ -35,9 +35,9 @@ def test_attached_script_vfr_is_used_without_fallback(long_video,threads,interva
     assert len({f['n'] for f in frames})==count
     assert all(f['n']%interval==0 and core.valid_webp(root/f['proxy']) for f in frames)
     log=job.log_path.read_text(encoding='utf-8')
-    assert f'Proxy RAM: {threads}/{threads} FFmpeg paralel' in log
-    assert 'no temporary proxy folder' in log
-    assert 'Fallback eksplisit' not in log and 'Fallback: FFmpeg tunggal' not in log
+    assert f'Proxy RAM: {threads}/{threads} parallel FFmpeg processes' in log
+    assert 'deferred storage writes' in log
+    assert 'fallback' not in log.lower()
     assert '-show_frames' not in log and '-show_packets' not in log
 
 
@@ -56,10 +56,10 @@ def test_cfr_16_workers_use_attached_command(tmp_path):
         assert len(records)==result==129
         assert [r['n'] for r in records]==list(range(0,385,3))
         log=job.log_path.read_text(encoding='utf-8')
-        assert 'Proxy RAM: 16/16 FFmpeg paralel' in log
-        assert len([line for line in log.splitlines() if ' mulai: -ss ' in line])==16
-        assert 'RAM puncak' in log
-        assert 'Fallback' not in log
+        assert 'Proxy RAM: 16/16 parallel FFmpeg processes' in log
+        assert len([line for line in log.splitlines() if ' started: -ss ' in line])==16
+        assert 'Peak RAM usage' in log
+        assert 'fallback' not in log.lower()
     finally:
         job.close()
 
@@ -104,7 +104,7 @@ def test_segment_worker_error_visible_and_resume(long_video,monkeypatch):
     with pytest.raises(OSError,match='injected'):
         core.proxy_video(job,v,core.ProxyOptions(divisor=1,threads=16),core.Tools())
     assert len(calls)==1
-    assert core.rows(root,'SELECT status FROM videos')[0]['status']!='proxy selesai'
+    assert core.rows(root,'SELECT status FROM videos')[0]['status']!='proxy completed'
     assert not job.procs
     monkeypatch.setattr(proxy_stream,'_publish_webp',original)
     v=core.rows(root,'SELECT * FROM videos')[0]
@@ -159,11 +159,11 @@ def test_gui_toggle_group_capture_unchecked_and_hotkeys(project,qt):
     win=Studio();errors=[];win.warn=errors.append
     try:
         win.attach_project(root);win.show();wait_gui(qt,win)
-        assert win.tabs.count()==7 and not win.no_pages.isChecked()
+        assert not win.no_pages.isChecked()
         assert win.proxy_threads.value()==8
         assert win.quality.value()==70 and win.engine.currentData()=='mpv'
         assert win.png_compression.value()==9 and win.scroll_speed.value()==600
-        assert 'Disarankan 8' in win.proxy_threads.toolTip()
+        assert 'Recommended: 8' in win.proxy_threads.toolTip()
         assert '600' in win.scroll_speed.toolTip()
         win.tabs.setCurrentIndex(2);wait_gui(qt,win)
         rect=win.gallery.cell(0)

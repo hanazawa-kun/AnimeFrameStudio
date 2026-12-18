@@ -246,7 +246,7 @@ def test_cropper_multi_row_deselect(tmp_path, qt):
 def test_actions_ignored_while_a_task_runs_and_without_targets(win, qt):
     show_selection_tab(qt, win)
     win.deselect_marked()
-    assert 'ditandai' in win.status.text()
+    assert 'marked' in win.status.text()
     win.task = object()
     try:
         assert win.set_frames([win.gallery.entries[0]], True) == 0

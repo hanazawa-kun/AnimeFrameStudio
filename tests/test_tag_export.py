@@ -61,7 +61,7 @@ def test_idempotent_and_sync_prune_and_user_files_safe(tmp_path):
     (dest / 'mine.txt').write_text('keep')
     tagging.set_frame_tags(root, {('vid1', 0): [a['id'], b['id']]})
     res = tag_export.run_export(J(), root, tag_export.plan_export(root, dest))
-    assert res.ok == 1 and any('dibersihkan' in n for n in res.notes)
+    assert res.ok == 1 and any('Outdated export copies removed' in n for n in res.notes)
     got = files(dest)
     assert not any(p.startswith('Oreki Houtarou/') for p in got) and 'mine.txt' in got and len(got) == 4
 
@@ -74,7 +74,7 @@ def test_existing_foreign_file_is_never_overwritten(tmp_path):
     target.parent.mkdir(parents=True); target.write_text('user file')
     res = tag_export.run_export(J(), root, plan)
     assert len(res.failed) == 1 and res.failed[0].code == 'AFS-EXP-002'
-    assert target.read_text() == 'user file' and res.status.startswith('selesai dengan 1')
+    assert target.read_text() == 'user file' and res.status.startswith('completed with 1')
 
 
 def test_crops_inherit_and_override(tmp_path):

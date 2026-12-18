@@ -71,7 +71,7 @@ class QuietJob:
         self.cancel = threading.Event()
     def check(self):
         if self.cancel.is_set():
-            raise core.Cancelled('Dibatalkan')
+            raise core.Cancelled('Canceled')
     def stop(self):
         self.cancel.set()
     def close(self):
@@ -99,7 +99,7 @@ class Task(QThread):
             self.job.cancel = self.cancel_event
             self.job.check()
             result = self.fn(self.job)
-            self.job.log('Selesai ' + self.label)
+            self.job.log('Completed: ' + self.label)
             self.result.emit(result)
         except core.Cancelled as e:
             self.message.emit(str(e))
@@ -773,7 +773,7 @@ class Studio(QMainWindow):
                                                  str(self.settings.value('project_parent',str(Path.home()))))
         if path:
             if not (Path(path)/'project.sqlite3').is_file():
-                self.warn('Tidak ditemukan project.sqlite3.')
+                self.warn('Could not find project.sqlite3.')
                 return
             self.attach_project(path)
 
@@ -814,7 +814,7 @@ class Studio(QMainWindow):
             lock = QLockFile(str(path/'studio.lock'))
             lock.setStaleLockTime(0)
             if not lock.tryLock(0):
-                self.warn('Proyek sedang dibuka aplikasi lain. Tutup aplikasi tersebut dahulu.')
+                self.warn('Another instance has this project open. Close it and try again.')
                 return
             core.init_project(path,title)
             if self.lockfile:
@@ -930,7 +930,7 @@ class Studio(QMainWindow):
             result=OpResult(ok=added)
             for name,reason in getattr(j,'import_failures',[]):result.fail(name,reason,'AFS-IMP-001')
             return result
-        self.start_task('impor',work,lambda r:self.show_result('Impor',r) if r.failed else None,refresh=True)
+        self.start_task('importing videos',work,lambda r:self.show_result('Import videos',r) if r.failed else None,refresh=True)
 
     @staticmethod
     def video_summary(root):
@@ -963,7 +963,9 @@ class Studio(QMainWindow):
             check.setCheckState(Qt.CheckState.Checked if v['id'] in checked or v['id'] not in known else Qt.CheckState.Unchecked)
             check.setData(Qt.ItemDataRole.UserRole,v['id'])
             self.table.setItem(i,0,check)
-            vals = [v['season'],v['episode'],v['guess'],Path(v['path']).name,
+            guess = {'manual: ekstrak nama file':'manual: extracted from filename',
+                     'auto: label diperbaiki':'auto: label repaired'}.get(v['guess'],v['guess'])
+            vals = [v['season'],v['episode'],guess,Path(v['path']).name,
                     f'{v["width"]}×{v["height"]} {v["pix_fmt"]}',f'{v["proxies"]} / ✓ {v["picked"]}',{'proxy selesai':'proxy complete','proxy berjalan':'proxy running','proxy dihentikan':'proxy canceled','baru':'new'}.get(v['status'],v['status']),f'{v["frame_offset"]:+d}']
             for col,val in enumerate(vals,1):
                 item=QTableWidgetItem(str(val))
@@ -976,7 +978,7 @@ class Studio(QMainWindow):
             combo.blockSignals(True)
             combo.clear()
             if combo is self.crop_video:
-                combo.addItem('Semua episode','')
+                combo.addItem('All episodes','')
             for v in self.videos:
                 combo.addItem(f'{v["season"]} E{v["episode"] or "?"} • {Path(v["path"]).name}',v['id'])
             idx=combo.findData(previous)
@@ -1014,7 +1016,7 @@ class Studio(QMainWindow):
         ids=self.checked_ids()
         videos=[v for v in self.videos if v['id'] in ids]
         if not videos:
-            self.warn('Centang minimal satu episode di tab Proyek.')
+            self.warn('Check Use for at least one episode in the Project tab.')
         return videos
 
     def run_proxy(self):
@@ -1025,7 +1027,7 @@ class Studio(QMainWindow):
             ids={v['id'] for v in videos}
             self.refresh_videos()
             videos=[v for v in self.videos if v['id'] in ids]
-            self.status.setText('Label episode otomatis: '+', '.join(f'{name} → {ep}' for name,ep in resolved[:3])+'. Periksa di tab Project.')
+            self.status.setText('Episode labels assigned automatically: '+', '.join(f'{name} → {ep}' for name,ep in resolved[:3])+'. Review them in the Project tab.')
         opts=core.ProxyOptions(interval=self.interval.value(),divisor=self.divisor.value(),quality=self.quality.value(),
                                threads=self.proxy_threads.value(),ram_mib=self.proxy_ram.value())
         tools=self.tools()
@@ -1165,18 +1167,19 @@ class Studio(QMainWindow):
     def undo_selection(self):
         if self.task or not self.writer:return
         if not self.sel_undo:
-            self.status.setText('Tidak ada perubahan seleksi yang bisa diurungkan.');return
+            self.status.setText('No selection changes to undo.');return
         changes=self.sel_undo.pop()
         for frame,old in reversed(changes):self._put_selection(frame,old)
         self._selection_changed()
-        self.status.setText(f'Diurungkan: {len(changes):,} frame dikembalikan.')
+        self.status.setText(f'Previous selection restored for {len(changes):,} frame(s).')
 
     def _apply_marked(self,view,value):
         frames=self.targets(view)
         if not frames:
-            self.status.setText('Tidak ada gambar yang ditandai (Ctrl+klik) atau difokuskan.');return
+            self.status.setText('No frame is marked (Ctrl+click) or focused.');return
         n=self.set_frames(frames,value);view.clear_marks()
-        self.status.setText(f'{n:,} frame '+('dipilih.' if value else 'di-deselect.')+('' if n else ' (tidak ada perubahan)'))
+        action = 'Selected' if value else 'Deselected'
+        self.status.setText(f'{action} {n:,} frame(s).' if n else 'No selection changes.')
 
     def select_marked(self):
         self._apply_marked(self.gallery,True)
@@ -1186,19 +1189,19 @@ class Studio(QMainWindow):
 
     def select_page(self):
         n=self.set_frames(list(self.gallery.entries),True)
-        self.status.setText(f'{n:,} frame dipilih pada daftar ini.')
+        self.status.setText(f'Selected {n:,} frame(s) on this page.')
 
     def deselect_page(self):
         n=self.set_frames(list(self.gallery.entries),False)
-        self.status.setText(f'{n:,} frame di-deselect pada daftar ini.')
+        self.status.setText(f'Deselected {n:,} frame(s) on this page.')
 
     def deselect_videos(self,vids,what):
         frames=[f for f in self.selected_frames.values() if f['video'] in vids]
         if not frames:
-            self.status.setText('Tidak ada frame terpilih pada episode itu.');return
-        if len(frames)>20 and not self.confirm(f'Deselect {len(frames):,} frame dari {what}?\nPNG dan crop yang sudah ada tidak dihapus. Bisa diurungkan dengan Undo selection.'):return
+            self.status.setText('No selected frames in the specified episodes.');return
+        if len(frames)>20 and not self.confirm(f'Deselect {len(frames):,} frame(s) from {what}?\nExisting PNGs and crops will be kept. Use Undo selection to reverse this change.'):return
         n=self.set_frames(frames,False)
-        self.status.setText(f'{n:,} frame di-deselect dari {what}.')
+        self.status.setText(f'Deselected {n:,} frame(s) from {what}.')
 
     def deselect_episode_action(self):
         if self.tabs.currentIndex()==2:
@@ -1206,32 +1209,32 @@ class Studio(QMainWindow):
         else:
             vids={f['video'] for f in self.targets(self.selected_gallery)}
         if not vids:
-            self.status.setText('Pilih episode, atau fokus/tandai gambar dari episode yang dimaksud.');return
-        self.deselect_videos(vids,f'{len(vids)} episode' if len(vids)>1 else 'episode ini')
+            self.status.setText('Choose an episode or focus or mark a frame from it.');return
+        self.deselect_videos(vids,f'{len(vids)} episodes' if len(vids)>1 else 'this episode')
 
     def deselect_all(self):
         frames=list(self.selected_frames.values())
         if not frames:
-            self.status.setText('Tidak ada frame terpilih.');return
-        if not self.confirm(f'Deselect SEMUA {len(frames):,} frame terpilih?\nPNG dan crop yang sudah ada tidak dihapus. Bisa diurungkan dengan Undo selection.'):return
+            self.status.setText('No frames are selected.');return
+        if not self.confirm(f'Deselect all {len(frames):,} selected frame(s)?\nExisting PNGs and crops will be kept. Use Undo selection to reverse this change.'):return
         n=self.set_frames(frames,False)
-        self.status.setText(f'{n:,} frame di-deselect.')
+        self.status.setText(f'Deselected {n:,} frame(s).')
 
     def deselect_queue_episodes(self):
         rows=sorted({i.row() for i in self.capture_queue.selectedItems()})
         vids={self.capture_queue.item(r,0).data(Qt.ItemDataRole.UserRole) for r in rows if self.capture_queue.item(r,0)}-{None}
         if not vids:
-            self.status.setText('Pilih satu atau beberapa baris episode pada tabel dahulu (Ctrl/Shift+klik).');return
-        self.deselect_videos(vids,f'{len(vids)} episode')
+            self.status.setText('Select one or more episode rows in the table (Ctrl+click or Shift+click).');return
+        self.deselect_videos(vids,f'{len(vids)} episodes' if len(vids)>1 else 'this episode')
 
     def deselect_crop_frames(self):
         rows=sorted({self.capture_list.row(i) for i in self.capture_list.selectedItems()})
         frames=[self.crop_rows[r] for r in rows if 0<=r<len(self.crop_rows)]
         if not frames:
-            self.status.setText('Sorot satu atau beberapa PNG pada daftar dahulu (Ctrl/Shift+klik).');return
+            self.status.setText('Select one or more PNGs in the list (Ctrl+click or Shift+click).');return
         n=self.set_frames(frames,False)
         if n:
-            self.status.setText(f'{n:,} frame di-deselect (PNG dan crop tetap ada).')
+            self.status.setText(f'Deselected {n:,} frame(s). Existing PNGs and crops were kept.')
             self.load_captures(self.crop_page,rows[0])
 
 
@@ -1302,7 +1305,7 @@ class Studio(QMainWindow):
             self.current_crop=f
             self.canvas.load(img,self.remember_box.isChecked())
             self.update_bars()
-        self.start_task('membuka PNG',work,show,logged=False)
+        self.start_task('opening PNG',work,show,logged=False)
 
     def navigate_crop(self,direction):
         if self.task:return
@@ -1339,7 +1342,7 @@ class Studio(QMainWindow):
 
     def apply_crop_size(self):
         if self.canvas.pixmap.isNull():
-            self.warn('Load PNGs dahulu.');return
+            self.warn('Load PNGs first.');return
         w,h=self.crop_width.value(),self.crop_height.value()
         if w>self.canvas.iw or h>self.canvas.ih:
             self.warn(f'Maximum image size: {self.canvas.iw} × {self.canvas.ih} px.');return
@@ -1428,7 +1431,7 @@ class Studio(QMainWindow):
             with core.connect(job.root) as c:
                 c.execute('INSERT INTO crops VALUES(?,?,?,?,?,?)',
                           (cid,frame['video'],frame['n'],relative,json.dumps(box),datetime.now().isoformat()))
-            job.log('Crop tersimpan: '+str(dest))
+            job.log('Crop saved: '+str(dest))
             return str(dest)
         def saved(_):
             index=self.capture_list.currentRow()
@@ -1441,7 +1444,7 @@ class Studio(QMainWindow):
 
     def manifest(self):
         if self.save_labels():
-            self.start_task('manifest',core.export_manifest,lambda path:self.status.setText('Tersimpan: '+path))
+            self.start_task('manifest',core.export_manifest,lambda path:self.status.setText('Saved: '+path))
 
     def open_root(self):
         if self.root:
@@ -1482,17 +1485,17 @@ class Studio(QMainWindow):
         self.reload_selection()
         old=[v for v in self.videos if core.AUTO_LABEL.fullmatch((v['episode'] or '').strip())]
         if old:
-            self.log.appendPlainText(f'{len(old)} label episode lama (SRC… / TanpaEpisode) ditemukan. Klik Fix auto labels [L] di tab Project.')
-            self.status.setText(f'{len(old)} label episode lama ditemukan • tab Project → Fix auto labels [L]')
+            self.log.appendPlainText(f'Found {len(old)} legacy episode label(s). Click Fix auto labels [L] in the Project tab.')
+            self.status.setText(f'Found {len(old)} legacy episode label(s) • Project → Fix auto labels [L]')
 
     def fix_auto_labels(self):
         if not self.ready() or not self.save_labels():return
         changes=core.repair_auto_labels(self.root)
         self.refresh_videos();self.sync_selected_view()
         if not changes:
-            self.status.setText('Tidak ada label otomatis lama (SRC… / TanpaEpisode) yang perlu diperbaiki.');return
-        self.log.appendPlainText('Label diperbaiki: '+'; '.join(f'{n}: {a} → {b}' for n,a,b in changes))
-        self.status.setText(f'{len(changes)} label diperbaiki. Lanjut: tab Settings → Reorganize existing outputs [X] agar nama folder ikut berubah.')
+            self.status.setText('No legacy automatic labels need repair.');return
+        self.log.appendPlainText('Repaired episode labels: '+'; '.join(f'{n}: {a} → {b}' for n,a,b in changes))
+        self.status.setText(f'Fixed {len(changes)} label(s). To rename the folders, use Settings → Reorganize existing outputs [X].')
 
     def selection_ack(self,batch,error):
         if error:
@@ -1689,7 +1692,7 @@ class Studio(QMainWindow):
                 self.table.item(i,0).setCheckState(Qt.CheckState.Checked if checked.currentIndex()==1 else Qt.CheckState.Unchecked)
         if use_title.isChecked():self.project_label.setText('Anime Frame Studio / '+title.text().strip())
         self.sync_selected_view()
-        self.status.setText(f'{len(ids)} episode diperbarui sekaligus.')
+        self.status.setText(f'Updated {len(ids)} episode(s).')
 
     def install_hotkeys(self):
         hk=self.hotkeys
@@ -1700,33 +1703,33 @@ class Studio(QMainWindow):
             w=buttons[0];hk.add(key,text,w.click,tab,w)
         def focus(widget,key,label,tab):
             hk.add(key,label,lambda:widget.setFocus(),tab,widget)
-        hk.add('F1','Daftar hotkey',self.show_hotkeys,typing=True)
+        hk.add('F1','Show shortcuts',self.show_hotkeys,typing=True)
         btn('Create project','F8',None);btn('Open project','F3',None)
         hk.add('F4','Open project folder',self.open_root,typing=True)
-        hk.add('Escape','Cancel operasi',self.cancel_job,typing=True)
+        hk.add('Escape','Cancel active task',self.cancel_job,typing=True)
         for i in range(8):hk.add(str(i+1),'Tab '+str(i+1),lambda i=i:self.tabs.setCurrentIndex(i))
-        for i in range(8):hk.add('Ctrl+'+str(i+1),'Tab '+str(i+1)+' (selalu aktif)',lambda i=i:self.tabs.setCurrentIndex(i),typing=True)
-        hk.add('Ctrl+Shift+Delete','Hapus proyek (ke Recycle Bin)',self.delete_project_action)
+        for i in range(8):hk.add('Ctrl+'+str(i+1),'Tab '+str(i+1)+' (always available)',lambda i=i:self.tabs.setCurrentIndex(i),typing=True)
+        hk.add('Ctrl+Shift+Delete','Delete project (send to Recycle Bin)',self.delete_project_action)
         hk.add_provider({2,3,5},self.tag_key)
         for text,key in [('Add video folder','A'),('Save labels','S'),('Bulk edit','E'),('Extract episode from filename','F'),('Fix auto labels','L'),('Open recent','O'),('Select all','C'),('Clear all','U'),('Export CSV manifest','X')]:btn(text,key,0)
         focus(self.project_recent,'J','Recent projects',0)
-        focus(self.season_default,'N','Season default',0);hk.add('R','Impor rekursif',self.recursive.toggle,0,self.recursive)
+        focus(self.season_default,'N','Default season',0);hk.add('R','Include subfolders on import',self.recursive.toggle,0,self.recursive)
         btn('Generate / resume proxies','R',1)
-        focus(self.proxy_ram,'M','Buffer RAM Proxy',1)
-        for widget,key,label in [(self.interval,'I','Interval'),(self.divisor,'D','Pembagi dimensi'),(self.quality,'Q','Kualitas'),(self.proxy_threads,'T','Thread proxy')]:focus(widget,key,label,1)
+        focus(self.proxy_ram,'M','Proxy RAM budget',1)
+        for widget,key,label in [(self.interval,'I','Interval'),(self.divisor,'D','Scale divisor'),(self.quality,'Q','Quality'),(self.proxy_threads,'T','Proxy processes')]:focus(widget,key,label,1)
         for text,key in [('Refresh','R'),('◀ Page','['),('Page ▶',']'),('Find frame','G'),('Import legacy selection','I')]:btn(text,key,2)
         for text,key in [('Select page','A'),('Deselect page','U'),('Select marked','M'),('Deselect marked','Delete'),('Clear marks','Ctrl+D'),('Undo selection','Z')]:btn(text,key,2)
-        hk.add('Ctrl+A','Tandai semua gambar',lambda:self.gallery.mark_all(),2)
-        focus(self.gallery_video,'E','Pilih episode',2);focus(self.jump_frame,'J','Nomor frame',2)
-        hk.add('P','Tanpa pagination',self.no_pages.toggle,2,self.no_pages)
+        hk.add('Ctrl+A','Mark all images',lambda:self.gallery.mark_all(),2)
+        focus(self.gallery_video,'E','Choose episode',2);focus(self.jump_frame,'J','Frame number',2)
+        hk.add('P','Toggle pagination',self.no_pages.toggle,2,self.no_pages)
         for text,key in [('Refresh Selected','R'),('Capture Selected','C'),('Export manifest','X')]:btn(text,key,3)
         for text,key in [('Deselect marked','Delete'),('Deselect episode','E'),('Clear marks','Ctrl+D'),('Undo selection','Z')]:btn(text,key,3)
-        hk.add('Ctrl+A','Tandai semua gambar',lambda:self.selected_gallery.mark_all(),3)
+        hk.add('Ctrl+A','Mark all images',lambda:self.selected_gallery.mark_all(),3)
         btn('Capture all Selected','R',4);btn('View Selected','G',4);btn('Deselect episodes','D',4);btn('Open Capture folder','O',4)
         for widget,key,label in [(self.engine,'E','Engine'),(self.depth,'B','Bit depth'),(self.png_compression,'C','PNG compression')]:focus(widget,key,label,4)
         for text,key in [('Load PNGs','L'),('◀ List','['),('List ▶',']'),('◀ Previous','Left'),('Next ▶','Right'),
                          ('Reset rectangle','R'),('Undo rectangle','Z'),('Save crop','S'),('Save and next','Space')]:btn(text,key,5)
-        for widget,key,label in [(self.crop_video,'E','Episode crop'),(self.aspect,'A','Aspect ratio'),(self.aw,'W','Ratio width'),(self.ah,'H','Ratio height'),(self.snap,'D','Snap'),(self.crop_width,'V','Lebar crop'),(self.crop_height,'B','Tinggi crop')]:focus(widget,key,label,5)
+        for widget,key,label in [(self.crop_video,'E','Choose Cropper episode'),(self.aspect,'A','Aspect ratio'),(self.aw,'W','Ratio width'),(self.ah,'H','Ratio height'),(self.snap,'D','Snap'),(self.crop_width,'V','Crop width'),(self.crop_height,'B','Crop height')]:focus(widget,key,label,5)
         for text,key in [('Apply size','T'),('Align bottom','J'),('Align right','K'),('Tag crop…','Y'),('Deselect frames','Delete')]:btn(text,key,5)
         hk.add('U','Prevent identical crops',self.anti_duplicate.toggle,5,self.anti_duplicate)
         hk.add('I','Remember rectangle',self.remember_box.toggle,5,self.remember_box)
@@ -1755,17 +1758,17 @@ class Studio(QMainWindow):
         for tab in [None,*range(8)]:
             lines.append('\n'+('GLOBAL' if tab is None else self.tabs.tabText(tab)))
             lines.extend(f'{b["key"]:8}  {b["label"]}' for b in self.hotkeys.bindings if b['tab']==tab)
-        lines.append('\nTAGGING (tab Selection / Selected / Cropper)')
-        lines.append('1–9      Beri/lepas tag karakter pada gambar yang sedang fokus (numpad juga)')
-        lines.append('Shift+1–9 Ganti semua tag dengan karakter itu saja')
-        lines.append('0        Hapus semua tag gambar ini')
-        lines.append('D        Salin tag dari gambar sebelumnya (Selection / Selected)')
-        lines.append('Ctrl+Z   Urungkan tag terakhir')
-        lines.append('Ctrl+1–8 Pindah tab (di tab tagging angka polos dipakai untuk karakter)')
+        lines.append('\nTAGGING (Selection / Selected / Cropper)')
+        lines.append('1–9      Toggle the character tag on the focused image (numpad also works)')
+        lines.append('Shift+1–9 Keep only that character tag')
+        lines.append('0        Clear all tags on the focused image')
+        lines.append('D        Copy tags from the previous image (Selection / Selected)')
+        lines.append('Ctrl+Z   Undo the last tag change')
+        lines.append('Ctrl+1–8 Switch tabs (unmodified digits are used for tagging here)')
         lines.append('\n'+self.native_hotkeys)
         dialog=QDialog(self);dialog.setWindowTitle('Shortcuts • F1');dialog.resize(720,740)
         layout=QVBoxLayout(dialog);text=QPlainTextEdit();text.setReadOnly(True);text.setPlainText('\n'.join(lines));layout.addWidget(text)
-        close=button('Tutup [Esc]',dialog.accept);layout.addWidget(close);dialog.exec()
+        close=button('Close [Esc]',dialog.accept);layout.addWidget(close);dialog.exec()
 
     def new_bar(self):
         bar=CharacterBar(self);bar.auto.toggled.connect(self.tag_auto_set);self.tag_bars.append(bar);return bar
@@ -1784,9 +1787,9 @@ class Studio(QMainWindow):
 
     def hotkey_state_text(self):
         if self.tabs.currentIndex() not in (2,3,5):return ''
-        if self.task:return 'Hotkey tag: DIJEDA (proses berjalan)'
-        if self.hotkeys.typing_now():return 'Hotkey tag: DIJEDA (sedang mengetik/dropdown)'
-        return 'Hotkey tag: AKTIF'
+        if self.task:return 'Tag shortcuts: paused (task running)'
+        if self.hotkeys.typing_now():return 'Tag shortcuts: paused (text field or dropdown active)'
+        return 'Tag shortcuts: active'
 
     def tag_names(self,key):
         return ', '.join(self.char_by_id[i]['name'] for i in self.tag_map.get(key,()) if i in self.char_by_id)
@@ -1812,9 +1815,9 @@ class Studio(QMainWindow):
     def tag_apply(self,frame,ids,record=True):
         """Immediate in-memory update; the write itself is queued (absolute state, so order is safe)."""
         if self.task or not self.tag_writer:
-            self.status.setText('Tunggu proses selesai sebelum memberi tag.');return False
+            self.status.setText('Wait for the task to finish before tagging.');return False
         if self.tag_writer.fault:
-            self.warn('Tag tidak bisa disimpan sebelumnya. Klik Refresh Selected untuk memuat ulang tag tersimpan.');return False
+            self.warn('The last tag changes could not be saved. Click Refresh Selected to reload saved tags.');return False
         key=(frame['video'],frame['n']);before=tuple(self.tag_map.get(key,()))
         rank={c['id']:i for i,c in enumerate(self.characters)}
         new=tuple(sorted(set(ids),key=lambda x:rank.get(x,9999)))
@@ -1824,7 +1827,7 @@ class Studio(QMainWindow):
         self.tag_writer.put(key,new)
         if record:
             self.tag_undo.append((key,before,new));del self.tag_undo[:-300]
-        self.status.setText(f'Tag: {self.tag_names(key) or "(kosong)"} • menyimpan…')
+        self.status.setText(f'Tags: {self.tag_names(key) or "(none)"} • saving…')
         self.refresh_tag_views(key)
         return True
 
@@ -1845,7 +1848,7 @@ class Studio(QMainWindow):
 
     def tag_need_frame(self):
         f=self.tag_tab_frame()
-        if not f:self.status.setText('Klik atau arahkan fokus ke sebuah gambar dahulu.')
+        if not f:self.status.setText('Click an image or move focus to it first.')
         return f
 
     def tag_toggle_id(self,cid):
@@ -1867,7 +1870,7 @@ class Studio(QMainWindow):
         tab=self.tabs.currentIndex();f=self.tag_need_frame()
         if not f:return
         view=self.gallery if tab==2 else self.selected_gallery if tab==3 else None
-        if not view or view.focus_index<1:self.status.setText('Tidak ada gambar sebelumnya.');return
+        if not view or view.focus_index<1:self.status.setText('There is no previous image.');return
         prev=view.entries[view.focus_index-1]
         if self.tag_apply(f,set(self.tag_map.get((prev['video'],prev['n']),()))):self.tag_advance()
 
@@ -1886,7 +1889,7 @@ class Studio(QMainWindow):
             ch=next((c for c in self.characters if not c['archived'] and c['hotkey']==digit),None)
             if not self.root:return False
             if not ch:
-                self.status.setText(f'Belum ada karakter dengan hotkey {digit}. Tekan ＋ untuk menambah (Ctrl+{digit} pindah tab).');return True
+                self.status.setText(f'No character is assigned to shortcut {digit}. Click ＋ to add a character, or press Ctrl+{digit} to switch tabs.');return True
             (self.tag_exclusive_id if modifiers==shift else self.tag_toggle_id)(ch['id']);return True
         if key==Qt.Key.Key_0 and modifiers==none and self.root:self.tag_clear();return True
         if key==Qt.Key.Key_D and modifiers==none and tab in (2,3) and self.root:self.tag_copy_previous();return True
@@ -1895,9 +1898,9 @@ class Studio(QMainWindow):
 
     def tag_ack(self,batch,error):
         if error:
-            self.warn('Tag tidak bisa disimpan: '+error+'\nEkspor diblokir sampai Anda klik Refresh Selected.')
+            self.warn('Could not save tags: '+error+'\nClick Refresh Selected before exporting.')
         elif self.tag_writer and self.tag_writer.empty.is_set():
-            self.status.setText('Tag tersimpan.')
+            self.status.setText('Tags saved.')
 
     def tags_reload_characters(self):
         if not self.root:return
@@ -1910,7 +1913,7 @@ class Studio(QMainWindow):
 
     def tag_quick_add(self):
         if not self.ready():return
-        name,ok=QInputDialog.getText(self,'Karakter baru','Nama karakter (juga nama folder ekspor):')
+        name,ok=QInputDialog.getText(self,'New character','Character name (also used for the export folder):')
         if not ok:return
         try:tagging.add_character(self.root,name)
         except (ValueError,sqlite3.Error) as exc:
@@ -1925,41 +1928,41 @@ class Studio(QMainWindow):
     def crop_tag_dialog(self):
         if not self.ready():return
         if not self.current_crop:
-            self.status.setText('Pilih PNG di daftar Cropper dahulu.');return
+            self.status.setText('Select a PNG in the Cropper list first.');return
         if not tagging.crops_of_frame(self.root,self.current_crop['video'],self.current_crop['n']):
-            self.status.setText('Frame ini belum punya crop. Crop baru otomatis mewarisi tag frame.');return
+            self.status.setText('This frame has no crops yet. New crops inherit the frame tags.');return
         if self.tag_writer:self.tag_writer.flush()
         CropTagDialog(self,self.current_crop).exec()
 
     def tag_json_export(self):
         if not self.ready():return
-        path,_=QFileDialog.getSaveFileName(self,'Ekspor tag karakter','tags.json','JSON (*.json)')
+        path,_=QFileDialog.getSaveFileName(self,'Export character tags','tags.json','JSON (*.json)')
         if not path:return
-        self.start_task('ekspor tag',lambda j:tag_io.export_tags(j.root,path),
-                        lambda summary:self.status.setText(f"Tag tersimpan: {summary['items']} frame • {path}"))
+        self.start_task('exporting tags',lambda j:tag_io.export_tags(j.root,path),
+                        lambda summary:self.status.setText(f"Exported tags for {summary['items']} frame(s) • {path}"))
 
     def tag_json_import(self):
         if not self.ready():return
-        path,_=QFileDialog.getOpenFileName(self,'Impor tag karakter','','JSON (*.json)')
+        path,_=QFileDialog.getOpenFileName(self,'Import character tags','','JSON (*.json)')
         if not path:return
         try:missing=tag_io.missing_characters(self.root,path)
         except (ValueError,OSError) as exc:
             logger().warning('AFS-TIO-004 Tag import rejected: %s',exc);self.warn(str(exc));return
         on_missing='error'
         if missing:
-            answer=QMessageBox.question(self,'Impor tag','Karakter belum ada di proyek ini:\n  '+'\n  '.join(m.get('name','?') for m in missing)+
-                '\n\nYes = buat karakter baru • No = lewati tag karakter itu • Cancel = batalkan',
+            answer=QMessageBox.question(self,'Import tags','These characters are missing from this project:\n  '+'\n  '.join(m.get('name','?') for m in missing)+
+                '\n\nYes: create the missing characters. No: skip their tags. Cancel: stop the import.',
                 QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No|QMessageBox.StandardButton.Cancel)
             if answer==QMessageBox.StandardButton.Cancel:return
             on_missing='create' if answer==QMessageBox.StandardButton.Yes else 'skip'
-        box=QMessageBox(self);box.setWindowTitle('Mode impor');box.setText('Gabungkan (Add) atau timpa tag episode yang ada di file (Replace)?')
-        add=box.addButton('Add (gabung)',QMessageBox.ButtonRole.AcceptRole);rep=box.addButton('Replace',QMessageBox.ButtonRole.DestructiveRole)
+        box=QMessageBox(self);box.setWindowTitle('Import mode');box.setText('Add the imported tags or replace tags for the episodes listed in the file?')
+        add=box.addButton('Add',QMessageBox.ButtonRole.AcceptRole);rep=box.addButton('Replace',QMessageBox.ButtonRole.DestructiveRole)
         box.addButton(QMessageBox.StandardButton.Cancel);box.exec()
         chosen=box.clickedButton()
         if chosen not in (add,rep):return
         mode='add' if chosen is add else 'replace'
-        self.start_task('impor tag',lambda j:tag_io.import_tags(j.root,path,mode,on_missing),
-                        lambda result:(self.tags_reload_characters(),self.tags_reload_all(),self.show_result('Impor tag',result)))
+        self.start_task('importing tags',lambda j:tag_io.import_tags(j.root,path,mode,on_missing),
+                        lambda result:(self.tags_reload_characters(),self.tags_reload_all(),self.show_result('Import tags',result)))
 
     def show_result(self,title,result):
         self.log.appendPlainText(result.summary())
@@ -1973,20 +1976,20 @@ class Studio(QMainWindow):
         def work(job):
             plan=tag_export.plan_export(job.root,opts['dest'],opts['video_ids'],opts['include_crops'],opts['copy_each'])
             if preview:return tag_export.summarize(plan)
-            if not plan['items']:raise ValueError('Belum ada gambar ber-tag dengan PNG hasil capture untuk diekspor.')
+            if not plan['items']:raise ValueError('No tagged frames with captured PNGs are available to export.')
             return tag_export.run_export(job,job.root,plan,opts['action'],opts['prune'])
         def done(result):
-            if isinstance(result,str):QMessageBox.information(self,'Pratinjau ekspor per karakter',result[:6000])
-            else:self.show_result('Ekspor per karakter',result)
-        self.start_task('pratinjau ekspor' if preview else 'ekspor per karakter',work,done)
+            if isinstance(result,str):QMessageBox.information(self,'Preview export by character',result[:6000])
+            else:self.show_result('Export by character',result)
+        self.start_task('previewing export' if preview else 'exporting by character',work,done)
 
     def delete_project_action(self):
         if self.task:return
         if not self.root:
-            self.warn('Buka proyek yang ingin dihapus dahulu.');return
+            self.warn('Open the project you want to delete first.');return
         if not project_ops.trash_available():
-            self.warn('Recycle Bin memerlukan paket send2trash:  pip install send2trash\nTidak ada penghapusan permanen.');return
-        self.start_task('menghitung isi proyek',lambda j:project_ops.inventory(j.root),self.confirm_delete,logged=False)
+            self.warn('Moving files to the Recycle Bin requires send2trash. Run Setup_First_Time.bat to install it. No files were deleted.');return
+        self.start_task('checking project contents',lambda j:project_ops.inventory(j.root),self.confirm_delete,logged=False)
 
     @staticmethod
     def human_size(n):
@@ -1996,28 +1999,28 @@ class Studio(QMainWindow):
 
     def confirm_delete(self,info):
         lines=[info['root'],'']
-        lines+=[f"• {f['name']}: {f['files']:,} file, {self.human_size(f['bytes'])}" for f in info['folders']]
-        lines.append(f"• database & cadangan: {self.human_size(info['db_bytes'])}")
-        lines.append(f"\n{info['characters']} karakter, {info['tagged_frames']} frame ber-tag, {info['crops']} crop.")
-        lines.append('\nVIDEO SUMBER TIDAK DIHAPUS:')
+        lines+=[f"• {f['name']}: {f['files']:,} files, {self.human_size(f['bytes'])}" for f in info['folders']]
+        lines.append(f"• Database and backups: {self.human_size(info['db_bytes'])}")
+        lines.append(f"\n{info['characters']} characters, {info['tagged_frames']} tagged frames, {info['crops']} crops.")
+        lines.append('\nSOURCE VIDEOS WILL BE KEPT:')
         lines+=['  '+v for v in info['videos'][:5]]
-        if len(info['videos'])>5:lines.append(f"  … dan {len(info['videos'])-5} lainnya")
-        if info['protected']:lines.append('\nFolder ini dibiarkan karena berisi video sumber: '+', '.join(p['name'] for p in info['protected']))
-        if info['unknown']:lines.append('\nItem lain di folder proyek dibiarkan: '+', '.join(info['unknown'][:8]))
-        lines.append('\nIsi dikirim ke Recycle Bin (bisa dikembalikan).')
-        box=QMessageBox(self);box.setIcon(QMessageBox.Icon.Warning);box.setWindowTitle('Hapus proyek')
-        box.setText('Pindahkan proyek ini ke Recycle Bin?');box.setInformativeText('\n'.join(lines))
-        trash=box.addButton('Pindahkan ke Recycle Bin',QMessageBox.ButtonRole.DestructiveRole)
-        forget=box.addButton('Lepas dari daftar saja',QMessageBox.ButtonRole.ActionRole)
+        if len(info['videos'])>5:lines.append(f"  … and {len(info['videos'])-5} more")
+        if info['protected']:lines.append('\nFolders kept because they contain source videos: '+', '.join(p['name'] for p in info['protected']))
+        if info['unknown']:lines.append('\nOther items that will stay in the project folder: '+', '.join(info['unknown'][:8]))
+        lines.append('\nYou can restore the removed files from the Recycle Bin.')
+        box=QMessageBox(self);box.setIcon(QMessageBox.Icon.Warning);box.setWindowTitle('Delete project')
+        box.setText('Move this project to the Recycle Bin?');box.setInformativeText('\n'.join(lines))
+        trash=box.addButton('Move to Recycle Bin',QMessageBox.ButtonRole.DestructiveRole)
+        forget=box.addButton('Remove from recent projects only',QMessageBox.ButtonRole.ActionRole)
         cancel=box.addButton(QMessageBox.StandardButton.Cancel);box.setDefaultButton(cancel)
         box.exec()
         clicked=box.clickedButton()
         if clicked is forget:
-            self.forget_recent(info['root']);self.status.setText('Proyek dilepas dari daftar; file tidak disentuh.');return
+            self.forget_recent(info['root']);self.status.setText('Removed from recent projects. All files were kept.');return
         if clicked is not trash:return
         self.release_project_handles()
         root=info['root']
-        self.start_task('hapus proyek ke Recycle Bin',lambda j:project_ops.delete_project(root,check=j.check),
+        self.start_task('moving project to the Recycle Bin',lambda j:project_ops.delete_project(root,check=j.check),
                         lambda result:self.after_delete(root,result),logged=False)
 
     def forget_recent(self,path):
@@ -2039,7 +2042,7 @@ class Studio(QMainWindow):
     def after_delete(self,root,result):
         self.detach_project()
         self.forget_recent(root)
-        self.show_result('Hapus proyek',result)
+        self.show_result('Delete project',result)
 
     def detach_project(self):
         for w in (self.writer,self.tag_writer):
@@ -2051,12 +2054,12 @@ class Studio(QMainWindow):
         self.gallery.set_entries('.',[]);self.selected_gallery.set_entries('.',[]);self.capture_list.clear()
         self.project_label.setText('Anime Frame Studio    /    No project open')
         self.season_summary.setText('No episodes yet.')
-        self.refresh_bars();self.status.setText('Proyek ditutup.')
+        self.refresh_bars();self.status.setText('Project closed.')
 
     def closeEvent(self,event):
         if self.task:
             self.cancel_job()
-            self.status.setText('Sedang menghentikan. Tutup lagi setelah proses completed.')
+            self.status.setText('Stopping the task. Close the app again when it finishes.')
             event.ignore()
             return
         if self.writer and not self.writer.empty.is_set():
@@ -2082,7 +2085,7 @@ def main():
     app=QApplication(sys.argv)
     holder={}
     def report(text):
-        box=QMessageBox(QMessageBox.Icon.Critical,'Anime Frame Studio','Terjadi kesalahan tak terduga. Detail tercatat di log.\n\nLog: '+str(app_logging.log_dir()),
+        box=QMessageBox(QMessageBox.Icon.Critical,'Anime Frame Studio','An unexpected error occurred. See the application log for details.\n\nLog folder: '+str(app_logging.log_dir()),
                         QMessageBox.StandardButton.Ok);box.setDetailedText(text)
         copy=box.addButton('Copy details',QMessageBox.ButtonRole.ActionRole);copy.clicked.connect(lambda:QApplication.clipboard().setText(text))
         opener=box.addButton('Open logs folder',QMessageBox.ButtonRole.ActionRole)

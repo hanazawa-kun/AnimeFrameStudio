@@ -152,7 +152,7 @@ def repair_auto_labels(root):
             if not AUTO_LABEL.fullmatch(old):
                 continue
             new = pick_episode_label(c, v)
-            c.execute('UPDATE videos SET episode=?,guess=? WHERE id=?', (new, 'auto: label diperbaiki', v['id']))
+            c.execute('UPDATE videos SET episode=?,guess=? WHERE id=?', (new, 'auto: label repaired', v['id']))
             changes.append((Path(v['path']).name, old, new))
     return changes
 
@@ -295,7 +295,7 @@ def episode_template(root,kind):
 
 def save_episode_templates(root,templates):
     if set(templates)!=set(OUTPUT_DEFAULTS):
-        raise ValueError('Isi ketiga format folder episode.')
+        raise ValueError('Enter all three episode folder templates.')
     for template in templates.values():validate_episode_template(template)
     with connect(root) as c:
         for kind,template in templates.items():
@@ -374,7 +374,7 @@ def extract_episode_filename(filename,prefix='',suffix='',pattern=''):
 
 def apply_episode_extraction(root,ids,prefix='',suffix='',pattern=''):
     if not ids:
-        raise ValueError('Pilih setidaknya satu video.')
+        raise ValueError('Select at least one video.')
     ids=list(dict.fromkeys(ids))
     with connect(root) as c:
         video_rows=[]
@@ -384,7 +384,7 @@ def apply_episode_extraction(root,ids,prefix='',suffix='',pattern=''):
             video_rows.append(found)
         prepared=[(extract_episode_filename(Path(v['path']).name,prefix,suffix,pattern),v['id'])
                   for v in video_rows]
-        c.executemany("UPDATE videos SET episode=?,guess='manual: ekstrak nama file' WHERE id=?",prepared)
+        c.executemany("UPDATE videos SET episode=?,guess='manual: extracted from filename' WHERE id=?",prepared)
         for key,value in [('extract_prefix',prefix),('extract_suffix',suffix),('extract_regex',pattern)]:
             c.execute('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)',(key,value))
     return len(prepared)
@@ -397,7 +397,7 @@ def output_names(root):
 
 def validate_output_names(names):
     if set(names)!=set(OUTPUT_DEFAULTS):
-        raise ValueError('Isi nama folder Proxy, Capture, dan Cropper.')
+        raise ValueError('Enter folder names for Proxy, Capture, and Cropper.')
     for kind,name in names.items():
         validate_folder_component(name)
     if len({n.casefold() for n in names.values()})!=len(names) or any(n.casefold() in {'logs','temp','project.sqlite3','by_character'} for n in names.values()):
@@ -414,7 +414,7 @@ def save_output_names(root,names):
 def save_output_configuration(root,names,templates):
     validate_output_names(names)
     if set(templates)!=set(OUTPUT_DEFAULTS):
-        raise ValueError('Isi format Proxy, Capture, dan Cropper.')
+        raise ValueError('Enter folder templates for Proxy, Capture, and Cropper.')
     for template in templates.values():validate_episode_template(template)
     for name in names.values():(Path(root)/name).mkdir(parents=True,exist_ok=True)
     with connect(root) as c:
@@ -530,7 +530,7 @@ class Job:
         self.log_path = self.root / 'logs' / f'{stamp}_{label}.log'
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_file = self.log_path.open('w', encoding='utf-8', buffering=1)
-        self.log('Mulai ' + label)
+        self.log('Started: ' + label)
 
     def log(self, msg):
         line = f'[{dt.datetime.now():%H:%M:%S}] {msg}'
@@ -577,7 +577,7 @@ class Job:
                         self.check()
                         if abort_event and abort_event.is_set():
                             raise RuntimeError('Another segment failed; FFmpeg was stopped.')
-                        raise TimeoutError(f'Proses melewati batas {timeout} detik')
+                        raise TimeoutError(f'Process timed out after {timeout} seconds.')
                     if time.monotonic() - pulse > 10:
                         detail = ''
                         if progress_path and progress_path.exists():
@@ -589,7 +589,7 @@ class Job:
                                 detail = f' | output frame {values.get("frame","?").strip()} | speed {values.get("speed","?").strip()}'
                             except OSError:
                                 pass
-                        self.log(f'Proses aktif {int(time.monotonic()-started)} detik: {Path(str(cmd[0])).name}' + detail)
+                        self.log(f'Running for {int(time.monotonic()-started)} seconds: {Path(str(cmd[0])).name}' + detail)
                         pulse = time.monotonic()
                 err.seek(0, 2)
                 err.seek(max(0, err.tell() - 12000))
@@ -792,7 +792,7 @@ def parallel_videos(job, videos, fn, opts, tools):
                 job.stop()
             except Exception as e:
                 errors.append(f'{Path(v["path"]).name}: {e}')
-                job.log('GAGAL: ' + errors[-1])
+                job.log('FAILED: ' + errors[-1])
                 with connect(job.root) as c:
                     c.execute('UPDATE videos SET status=? WHERE id=?', ('failed; see log', v['id']))
     job.check()

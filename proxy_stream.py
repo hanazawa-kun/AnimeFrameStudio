@@ -42,7 +42,7 @@ class RamBudget:
             if self.used + size > self.maximum:
                 raise MemoryError('Encoded proxies exceed remaining RAM budget. Increase Proxy RAM budget; storage is written only after decoding finishes.')
             if self.abort.is_set():
-                raise RuntimeError('Penulisan proxy berhenti.')
+                raise RuntimeError('Proxy writing stopped.')
             self.job.check()
             self.used += size
             self.peak = max(self.peak,self.used)
@@ -171,10 +171,10 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
         for attempt in range(1,proxy_engine.MAX_RETRIES_PER_SEGMENT+2):
             job.check()
             if abort.is_set():
-                raise RuntimeError('Penulisan proxy berhenti.')
+                raise RuntimeError('Proxy writing stopped.')
             count=0
             stderr_tail=deque(maxlen=128)
-            job.log(f'Segment {seg+1}/{workers} mulai: -ss {seek:.3f}s -t {length:.3f}s; '
+            job.log(f'Segment {seg+1}/{workers} started: -ss {seek:.3f}s -t {length:.3f}s; '
                     f'attempt {attempt}; FFmpeg → RAM.')
             p=subprocess.Popen([str(x) for x in cmd],stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=1024*1024,creationflags=flags)
@@ -207,7 +207,7 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
                 while True:
                     job.check()
                     if abort.is_set():
-                        raise RuntimeError('Penulisan proxy berhenti.')
+                        raise RuntimeError('Proxy writing stopped.')
                     head=p.stdout.read(12)
                     if not head:
                         break
@@ -242,7 +242,7 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
                     job.procs.discard(p)
             job.check()
             if abort.is_set():
-                raise RuntimeError('Penulisan proxy berhenti.')
+                raise RuntimeError('Proxy writing stopped.')
             if error is None:
                 job.log(f'Segment {seg+1}/{workers} completed: {count} images streamed through RAM.')
                 return count
@@ -282,7 +282,7 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
             raise RuntimeError('FFmpeg produced no proxy images.')
         check_source(video)
         job.log(f'Proxy RAM completed: {len(produced)} unique frames; {written[0]} new images; '
-                f'RAM puncak {buffer.peak/(1024*1024):.2f} MiB.')
+                f'Peak RAM usage: {buffer.peak/(1024*1024):.2f} MiB.')
         return len(produced),written[0]
     finally:
         if writer_started and writer_thread.is_alive():

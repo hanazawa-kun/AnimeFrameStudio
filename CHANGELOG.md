@@ -7,6 +7,13 @@ This file records the changes documented for Anime Frame Studio. The repository'
 - Rewrote the README as an English quick-start guide covering installation, the basic workflow, and the app's features.
 - Moved release and upgrade notes into this changelog.
 - Removed Python comments from the application and tests, and made the logging-policy test independent of inline comments.
+- Moved the keyboard shortcut and project migration guides to `docs/`, updated Windows installation to use `git clone`, and translated the remaining Indonesian guides, interface text, and diagnostics into English. Older project data remains compatible.
+- Moved the RAM capture tests into `tests/` and consolidated historical validation notes here.
+
+### Validation
+
+- On Windows, the full suite reported 136 passes, two failures, and one skip. Both failures also occurred before this change: a SQLite file remained locked during migration test cleanup, and a RAM-budget test expected blocking where the current code raises `MemoryError`. The symlink test was skipped because symlinks were unavailable.
+- First-time setup completed in a temporary Windows folder, and the launcher invoked a test `studio.py`. Real mpv capture was not tested.
 
 ## v2.4.1
 
@@ -29,6 +36,11 @@ This file records the changes documented for Anime Frame Studio. The repository'
 - Added `Setup_First_Time.bat` to install uv when needed, create a virtual environment with Python 3.10–3.13, install dependencies, and check for FFmpeg, FFprobe, and mpv. Run it with `/recreate` to rebuild the environment from scratch.
 - Updated `Start_Windows.bat` to run setup automatically when the environment or its dependencies are missing.
 
+### Release validation
+
+- The Linux run with offscreen Qt reported 125 passes and nine failures. The nine failures also occurred on unmodified v2.4 and involved outdated message and log expectations, the tab count, and a RAM-budget fixture. A temporary pytest plugin disabled the host physical-memory check for that run; the plugin was not shipped.
+- Added 12 tests for multi-selection and 29 for episode labels, including legacy label repair. The uv environment and installation commands ran on Linux; the Windows batch files and real mpv were not tested in that run.
+
 ## v2.4
 
 - Added frame-level character tagging to **Selection**, **Selected**, and **Cropper**, with multi-character tags, keyboard shortcuts, undo, and optional automatic advance. Tags follow source frame indices across preview rebuilds, frame-number shifts, and recaptures.
@@ -40,6 +52,11 @@ This file records the changes documented for Anime Frame Studio. The repository'
 - Centralized application and background-task logging in a rotating `app.log`. Added an error dialog with copy and open-log actions, and itemized failures in batch operations and video imports.
 - Added a database integrity check on open and a transactional upgrade from schema 1 to 2. The upgrade first creates a `project.sqlite3.bak-v1-<time>` backup and keeps the three newest backups. Restore a schema 1 backup to reopen the project in v2.3.
 
+### Release validation
+
+- All 50 tests in the new tagging, migration, export, project management, logging, and GUI suites passed on Linux with offscreen Qt and FFmpeg. Nine inherited pipeline and GUI failures also occurred on unmodified v2.3 in the same environment.
+- Real mpv, Windows file locking and Recycle Bin behavior, junctions and `MAX_PATH`, input methods and non-QWERTY layouts, and very large projects were outside that run's coverage.
+
 ## v2.3
 
 - Moved proxy generation to RAM: FFmpeg workers share one in-memory copy of the episode through a private local endpoint, and a single writer publishes WebP images and commits records in batches of 512 once decoding finishes. The app checks source files before and after processing and can regenerate missing proxies on a later run.
@@ -48,6 +65,11 @@ This file records the changes documented for Anime Frame Studio. The repository'
 - Added configurable capture concurrency. New installations default to the logical CPU count, capped at 64; existing saved settings are retained.
 - Improved capture recovery with per-frame temporary folders, a 120-second timeout, one retry, PNG dimension and bit-depth checks, and independent commits for successful frames. Cancellation stops active processes and cleans temporary files.
 - Introduced the `mpv-seek-v1` capture marker. Older mpv captures are regenerated once when requested again, with existing crops retained. The updated proxy profile also rebuilds older proxies once while preserving selections.
+
+### Release validation
+
+- Five pipeline tests and five frame-number tests passed, and all Python files compiled. RAM capture tests used FFmpeg and FFprobe on synthetic 10-bit MKV input and covered concurrent reads after source removal, deferred proxy publication, resume, RAM limits, cancellation, and retry recovery.
+- mpv outputs were simulated, and the full GUI suite was not rerun because PyQt6 was unavailable.
 
 ## Earlier versions
 

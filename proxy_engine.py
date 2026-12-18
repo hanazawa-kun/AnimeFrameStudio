@@ -18,7 +18,7 @@ EXTENSIONS   = ('.mkv', '.mp4')
 
 
 INTERVAL      = 1     
-KUALITAS      = 70    
+QUALITY       = 70
 RESIZE        = True
 RESIZE_FACTOR = 4
 
@@ -86,8 +86,8 @@ def validate_config():
             f"effective concurrency remains limited by MAX_THREADS.")
     if not isinstance(INTERVAL, int) or INTERVAL < 1:
         errors.append("INTERVAL must be an integer >= 1.")
-    if not (0 <= KUALITAS <= 100):
-        errors.append("KUALITAS must be between 0 and 100.")
+    if not (0 <= QUALITY <= 100):
+        errors.append("QUALITY must be between 0 and 100.")
     if RESIZE and (not isinstance(RESIZE_FACTOR, (int, float)) or RESIZE_FACTOR <= 0):
         errors.append("RESIZE_FACTOR must be > 0 when RESIZE=True.")
     if SEGMENT_MODE not in ('auto', 'manual'):
@@ -256,11 +256,11 @@ def extract_segment(input_file, output_dir, start_time, duration, segment_id, in
         except subprocess.TimeoutExpired:
             last_error = f"timeout mode={mode}"
             log(f"   [WARNING] Segment {segment_id} attempt {attempt_no}/{len(attempts)} "
-                f"({mode}) timeout setelah {timeout_s:.0f}s. Retrying...")
+                f"({mode}) timed out after {timeout_s:.0f} seconds. Retrying...")
         except Exception as e:
             last_error = f"system error mode={mode} :: {e}"
             log(f"   [WARNING] Segment {segment_id} attempt {attempt_no}/{len(attempts)} "
-                f"({mode}) error sistem: {e}. Retrying...")
+                f"({mode}) encountered a system error: {e}. Retrying...")
         finally:
             if acquired:
                 gpu_semaphore.release()
@@ -274,9 +274,9 @@ def extract_segment(input_file, output_dir, start_time, duration, segment_id, in
                 leftover.unlink()
             except Exception:
                 pass
-        return (f"   [ERROR] Segment {segment_id} GAGAL TOTAL setelah {len(attempts)} percobaan. "
-                f"Frames in this segment were NOT processed; check the source video. "
-                f"Detail terakhir: {last_error}")
+        return (f"   [ERROR] Segment {segment_id} failed after {len(attempts)} attempts. "
+                f"No frames in this segment were processed. Check the source video. "
+                f"Last error: {last_error}")
 
     temp_files = sorted(output_dir.glob(f"temp_seg{segment_id:03d}_*.webp"))
     renamed_count = 0
@@ -298,7 +298,7 @@ def extract_segment(input_file, output_dir, start_time, duration, segment_id, in
         except Exception as e:
             log(f"   [WARNING] Segment {segment_id}: Could not process frame {actual_frame} -> {e}")
 
-    note = f" ({skipped_dupe} duplikat batas segments dibuang)" if skipped_dupe else ""
+    note = f" ({skipped_dupe} duplicate frames skipped at segment boundaries)" if skipped_dupe else ""
     return f"   [OK] Segment {segment_id} complete. ({renamed_count} frames processed{note})"
 
 
@@ -316,7 +316,7 @@ def process_video_parallel(input_path, output_base, cuda_enabled):
 
     total_frames = int(total_duration * fps)
     if total_frames < INTERVAL:
-        log(f"!!! Video too short ({total_frames} frame) for interval {INTERVAL}, dilewati.")
+        log(f"!!! Skipping video: {total_frames} frames is too short for sample interval {INTERVAL}.")
         return
 
     
@@ -338,7 +338,7 @@ def process_video_parallel(input_path, output_base, cuda_enabled):
 
     pix_fmt = 'yuv444p'
     mode_desc = f"CUDA ON (max {MAX_CUDA_SESSIONS} concurrent sessions)" if cuda_enabled else "CPU ONLY"
-    log(f"    Duration: {total_duration:.2f}s | FPS: {fps:.3f} | Segmen: {num_segments} "
+    log(f"    Duration: {total_duration:.2f}s | FPS: {fps:.3f} | Segments: {num_segments} "
         f"({SEGMENT_MODE}) | Parallel threads: {concurrency}/{MAX_THREADS} | "
         f"Threads per FFmpeg process: {ffmpeg_threads} | Resize: {RESIZE} | {mode_desc}")
 
@@ -351,7 +351,7 @@ def process_video_parallel(input_path, output_base, cuda_enabled):
             fut = executor.submit(
                 extract_segment, input_file, output_dir,
                 start_time, segment_duration, seg_id,
-                INTERVAL, KUALITAS, pix_fmt, fps, start_frame_offset, RESIZE, RESIZE_FACTOR,
+                INTERVAL, QUALITY, pix_fmt, fps, start_frame_offset, RESIZE, RESIZE_FACTOR,
                 gpu_semaphore, cuda_enabled, ffmpeg_threads
             )
             futures[fut] = seg_id
@@ -362,7 +362,7 @@ def process_video_parallel(input_path, output_base, cuda_enabled):
             try:
                 results[seg_id] = fut.result()
             except Exception as e:
-                results[seg_id] = f"   [ERROR] Segment {seg_id} exception tak terduga: {e}"
+                results[seg_id] = f"   [ERROR] Unexpected error in segment {seg_id}: {e}"
 
         for seg_id in sorted(results.keys()):
             log(results[seg_id])

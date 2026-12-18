@@ -1,4 +1,4 @@
-"""Run python -m unittest -v tests_ram_capture; no Qt required."""
+"""From the repository root, run python -m unittest discover -s tests -p test_ram_capture.py -v."""
 import concurrent.futures
 from pathlib import Path
 import shutil

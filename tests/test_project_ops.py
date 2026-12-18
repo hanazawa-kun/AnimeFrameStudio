@@ -43,7 +43,7 @@ def test_empty_root_removed_and_inventory(tmp_path):
 def test_failure_is_reported_and_database_kept(tmp_path):
     root = make_project(tmp_path)
     res = project_ops.delete_project(root, trash=Bin(tmp_path / 'bin', fail={'captures'}))
-    assert res.failed and res.failed[0].item == 'captures' and res.status.startswith('selesai dengan')
+    assert res.failed and res.failed[0].item == 'captures' and res.status.startswith('completed with')
     assert (root / 'project.sqlite3').exists()
     res2 = project_ops.delete_project(root, trash=Bin(tmp_path / 'bin2'))
     assert not res2.failed and not root.exists()

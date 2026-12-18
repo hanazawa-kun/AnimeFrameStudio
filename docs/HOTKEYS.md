@@ -10,7 +10,7 @@ Single-letter shortcuts apply to the active tab and are disabled while editing a
 | Global | Ctrl+1–8 | Open the corresponding tab, always |
 | Global | Ctrl+Shift+Delete | Delete project (to Recycle Bin, after one confirmation) |
 | Project | A / S / E / F / L | Add video folder / save labels / bulk edit / extract episode labels / fix old auto labels |
-| Project | C / U / X | Check all / uncheck all / export CSV manifest |
+| Project | C / U / X | Select all / clear all / export CSV manifest |
 | Proxy | R | Generate or resume proxies |
 | Selection | G / I | Find frame / import legacy numeric-filename selection |
 | Selection | A / U / M / Delete / Z | Select page / deselect page / select marked / deselect marked / undo selection |

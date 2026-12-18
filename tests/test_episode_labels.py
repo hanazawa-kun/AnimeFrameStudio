@@ -116,7 +116,7 @@ def test_gui_fix_auto_labels_button(tmp_path):
         for _ in range(100):
             qt.processEvents()
             if not win.task: break
-        assert any('label episode lama' in win.log.toPlainText() for _ in [0])
+        assert 'legacy episode label' in win.log.toPlainText()
         win.fix_auto_labels()
         assert core.rows(root, "SELECT episode FROM videos WHERE id='g1'")[0]['episode'] == '09'
         assert 'Reorganize' in win.status.text() and not win.errors

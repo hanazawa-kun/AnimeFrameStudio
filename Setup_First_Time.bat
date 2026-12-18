@@ -1,14 +1,14 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Anime Frame Studio - Setup pertama kali
+title Anime Frame Studio - First-time setup
 
 rem ============================================================
-rem  Setup pertama kali memakai uv + venv.
-rem  Pemakaian:
-rem    Setup_First_Time.bat            setup biasa (aman dijalankan ulang)
-rem    Setup_First_Time.bat /recreate  hapus .venv lalu buat ulang dari nol
-rem    Setup_First_Time.bat /quiet     tanpa pause (dipakai Start_Windows.bat)
+rem  First-time setup with uv and a virtual environment.
+rem  Usage:
+rem    Setup_First_Time.bat            standard setup (safe to rerun)
+rem    Setup_First_Time.bat /recreate  delete and rebuild .venv
+rem    Setup_First_Time.bat /quiet     skip the pause (used by Start_Windows.bat)
 rem ============================================================
 
 set "QUIET=0"
@@ -25,7 +25,7 @@ goto args
 :args_done
 
 echo ============================================================
-echo  Anime Frame Studio - setup pertama kali (uv + venv)
+echo  Anime Frame Studio - first-time setup (uv + venv)
 echo ============================================================
 echo.
 
@@ -33,63 +33,63 @@ rem ---- 1. uv ------------------------------------------------
 call :find_uv
 if defined UV_CMD goto have_uv
 
-echo [1/4] uv belum terpasang. Memasang uv dari astral.sh ...
+echo [1/4] uv was not found. Installing uv from astral.sh ...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
 call :find_uv
 if defined UV_CMD goto have_uv
 echo.
-echo GAGAL: uv tidak bisa dipasang otomatis. Periksa koneksi internet,
-echo atau pasang manual lalu jalankan file ini lagi:
+echo ERROR: Could not install uv automatically. Check your internet connection
+echo or install uv manually and run this script again:
 echo   winget install --id=astral-sh.uv -e
 echo   https://docs.astral.sh/uv/getting-started/installation/
 goto fail
 
 :have_uv
-echo [1/4] uv ditemukan:
+echo [1/4] uv found:
 "%UV_CMD%" --version
 if errorlevel 1 goto fail
 
 rem ---- 2. venv ----------------------------------------------
 echo.
-echo [2/4] Menyiapkan virtual environment .venv ...
+echo [2/4] Setting up the .venv virtual environment ...
 if "%RECREATE%"=="1" if exist ".venv" rmdir /s /q ".venv"
 if exist "%VENV_PY%" goto venv_exists
 if exist ".venv" rmdir /s /q ".venv"
 "%UV_CMD%" venv .venv --python ">=3.10,<3.14"
 if not errorlevel 1 goto venv_done
-echo Rentang versi Python gagal dipenuhi, mencoba Python 3.12 ...
+echo Could not set up a supported Python version. Trying Python 3.12 ...
 "%UV_CMD%" venv .venv --python 3.12
 if errorlevel 1 goto fail
 goto venv_done
 :venv_exists
-echo .venv sudah ada dan dipakai ulang. Gunakan /recreate untuk membuat ulang.
+echo Reusing the existing .venv. Run with /recreate to rebuild it.
 :venv_done
 "%VENV_PY%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
 if errorlevel 1 (
-  echo GAGAL: Python di .venv lebih lama dari 3.10. Jalankan: Setup_First_Time.bat /recreate
+  echo ERROR: The Python version in .venv is older than 3.10. Run: Setup_First_Time.bat /recreate
   goto fail
 )
 "%VENV_PY%" --version
 
-rem ---- 3. dependensi ----------------------------------------
+rem ---- 3. dependencies -------------------------------------
 echo.
-echo [3/4] Memasang dependensi dari requirements.txt ...
+echo [3/4] Installing dependencies from requirements.txt ...
 "%UV_CMD%" pip install --python "%VENV_PY%" -r requirements.txt
 if errorlevel 1 goto fail
 
-rem ---- 4. verifikasi ----------------------------------------
+rem ---- 4. verification --------------------------------------
 echo.
-echo [4/4] Memverifikasi instalasi ...
-"%VENV_PY%" -c "import PyQt6.QtWidgets, send2trash; print('Dependensi Python OK')"
+echo [4/4] Verifying the installation ...
+"%VENV_PY%" -c "import PyQt6.QtWidgets, send2trash; print('Python dependencies verified.')"
 if errorlevel 1 goto fail
 
 echo.
-echo Memeriksa alat eksternal di PATH:
+echo Checking for external tools on PATH:
 for %%T in (ffmpeg ffprobe mpv) do call :check_tool %%T
 
 echo.
 echo ============================================================
-echo  SETUP SELESAI. Jalankan Start_Windows.bat untuk membuka aplikasi.
+echo  SETUP COMPLETE. Run Start_Windows.bat to open the app.
 echo ============================================================
 if "%QUIET%"=="0" pause
 exit /b 0
@@ -97,12 +97,12 @@ exit /b 0
 :fail
 echo.
 echo ============================================================
-echo  SETUP GAGAL. Baca pesan error di atas.
+echo  SETUP FAILED. See the error message above.
 echo ============================================================
 if "%QUIET%"=="0" pause
 exit /b 1
 
-rem ---- subrutin ---------------------------------------------
+rem ---- subroutines -------------------------------------------
 :find_uv
 set "UV_CMD="
 for /f "delims=" %%I in ('where uv 2^>nul') do if not defined UV_CMD set "UV_CMD=%%I"
@@ -115,8 +115,8 @@ exit /b 0
 :check_tool
 where %1 >nul 2>&1
 if errorlevel 1 goto tool_missing
-echo   [OK] %1 ditemukan
+echo   [OK] %1 found
 exit /b 0
 :tool_missing
-echo   [PERINGATAN] %1 tidak ada di PATH. Pasang dari ffmpeg.org / mpv.io, atau isi lokasinya di tab Settings.
+echo   [WARNING] %1 was not found on PATH. Install it from ffmpeg.org or mpv.io, or set its path in the Settings tab.
 exit /b 0

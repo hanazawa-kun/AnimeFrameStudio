@@ -58,7 +58,7 @@ def test_digit_hotkeys_tag_in_selected_tab_and_still_switch_tabs_elsewhere(win, 
     press(win, Qt.Key.Key_0)
     assert key not in win.tag_map
     press(win, Qt.Key.Key_5)
-    assert 'hotkey 5' in win.status.text()
+    assert 'shortcut 5' in win.status.text()
     win.tag_writer.flush(); QTest.qWait(30)
     assert tagging.all_frame_tags(win.root) == {}
     press(win, Qt.Key.Key_2); win.tag_writer.flush()
@@ -75,7 +75,7 @@ def test_keypad_digits_and_typing_pause(win, qt):
     QTest.keyClick(win, Qt.Key.Key_1, Qt.KeyboardModifier.KeypadModifier)
     assert key in win.tag_map
     win.jump_frame.setFocus(); qt.processEvents()
-    assert 'DIJEDA' in win.hotkey_state_text()
+    assert 'paused' in win.hotkey_state_text()
     before = dict(win.tag_map)
     QTest.keyClicks(win.jump_frame, '2')
     assert win.tag_map == before and '2' in win.jump_frame.text()
@@ -142,7 +142,7 @@ def test_forget_only_keeps_files(win, qt, monkeypatch):
     from PyQt6.QtWidgets import QMessageBox
     monkeypatch.setattr(project_ops, 'trash_available', lambda: True)
     monkeypatch.setattr(QMessageBox, 'exec', lambda self: None)
-    monkeypatch.setattr(QMessageBox, 'clickedButton', lambda self: next(b for b in self.buttons() if 'daftar' in b.text()))
+    monkeypatch.setattr(QMessageBox, 'clickedButton', lambda self: next(b for b in self.buttons() if 'recent projects only' in b.text()))
     win.delete_project_action()
     for _ in range(5): wait(qt, win)
     assert (root / 'project.sqlite3').exists() and win.root == root

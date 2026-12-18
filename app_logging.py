@@ -46,13 +46,13 @@ class OpResult:
 
     @property
     def status(self):
-        return f'selesai dengan {len(self.failed)} error' if self.failed else 'selesai'
+        return f'completed with {len(self.failed)} failure(s)' if self.failed else 'completed'
 
     def summary(self, limit=12):
-        lines = [f'{self.status}: {self.ok} berhasil, {self.skipped} dilewati, {len(self.failed)} gagal.']
+        lines = [f'{self.status.capitalize()}: {self.ok} succeeded, {self.skipped} skipped, {len(self.failed)} failed.']
         lines += [f'  • {f.item}: {f.reason} [{f.code}]' for f in self.failed[:limit]]
         if len(self.failed) > limit:
-            lines.append(f'  … dan {len(self.failed)-limit} error lain (lihat log).')
+            lines.append(f'  … and {len(self.failed)-limit} more failures (see the log).')
         lines += ['  ! ' + w for w in self.warnings[:limit]]
         lines += ['  ' + n for n in self.notes]
         return '\n'.join(lines)
@@ -86,14 +86,14 @@ def setup(directory=None):
             log.addHandler(handler)
             _state['dir'] = d
             if tried:
-                _state['notice'] = 'AFS-LOG-001 Lokasi log utama tidak bisa ditulis; memakai ' + str(d) + ' (' + '; '.join(tried) + ')'
+                _state['notice'] = 'AFS-LOG-001 The primary log location is not writable. Using ' + str(d) + ' (' + '; '.join(tried) + ')'
                 log.warning(_state['notice'])
             return d
         except OSError as exc:
             tried.append(f'{d}: {exc}')
     log.addHandler(logging.StreamHandler(sys.stderr))
     _state['dir'] = None
-    _state['notice'] = 'AFS-LOG-002 Tidak ada folder log yang bisa ditulis: ' + '; '.join(tried)
+    _state['notice'] = 'AFS-LOG-002 No writable log directory was found: ' + '; '.join(tried)
     log.error(_state['notice'])
     return None
 
@@ -145,5 +145,5 @@ def install_excepthooks(report=None):
             _state['fault'] = (d / 'fatal.log').open('a', encoding='utf-8')
             faulthandler.enable(_state['fault'])
         except (OSError, RuntimeError, ValueError) as exc:
-            logger().warning('AFS-LOG-003 faulthandler tidak aktif: %s', exc)
+            logger().warning('AFS-LOG-003 Could not enable faulthandler: %s', exc)
     return hook

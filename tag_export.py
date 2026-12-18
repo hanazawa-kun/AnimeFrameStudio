@@ -98,8 +98,8 @@ def summarize(plan):
     for it in plan['items']:
         per[it['folder']] = per.get(it['folder'], 0) + 1
     s = plan['stats']
-    lines = [f"{len(plan['items'])} file ke {len(per)} folder • {s['frames']} PNG, {s['crops']} crop • "
-             f"{s['untagged']} belum di-tag (tetap di lokasi asli)"]
+    lines = [f"{len(plan['items'])} files to {len(per)} folders • {s['frames']} PNGs, {s['crops']} crops • "
+             f"{s['untagged']} untagged images will stay in place"]
     lines += [f'  {n:>6}  {folder}' for folder, n in sorted(per.items())]
     return '\n'.join(lines)
 
@@ -220,7 +220,7 @@ def run_export(job, root, plan, action='copy', prune=True, run_id=None):
     tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     os.replace(tmp, dest / MANIFEST)
     if removed:
-        result.notes.append(f'{removed} salinan lama (dibuat aplikasi) dibersihkan karena tag berubah.')
-    result.notes.append(f'Tujuan: {dest}')
+        result.notes.append(f'Outdated export copies removed after tag changes: {removed}.')
+    result.notes.append(f'Destination: {dest}')
     job.log(result.summary())
     return result

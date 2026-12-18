@@ -4,12 +4,17 @@ Anime Frame Studio is a Windows desktop app for finding and saving still images 
 
 ## Installation
 
-1. Download the repository as a ZIP file (**Code → Download ZIP** on GitHub) and extract it to a folder.
+1. Install [Git for Windows](https://git-scm.com/install/windows) if needed. In PowerShell, clone the repository and enter the new folder:
+
+   ```powershell
+   git clone https://github.com/hanazawa-kun/AnimeFrameStudio.git
+   cd AnimeFrameStudio
+   ```
+
+   This checks out the repository's default branch.
 2. Install [FFmpeg](https://ffmpeg.org/download.html), including `ffmpeg.exe` and `ffprobe.exe`. Install [mpv](https://mpv.io/installation/) if you want to use the default capture engine. You can use FFmpeg for capture instead.
 3. Double-click `Setup_First_Time.bat`. With an internet connection, the script installs uv if needed, sets up Python and the app's dependencies, and checks whether Windows can find the video tools.
 4. Double-click `Start_Windows.bat` to open the app. If a video tool is missing from Windows' `PATH`, open **Settings**, browse to its `.exe` file, and save your settings.
-
-Use `Start_Windows.bat` to launch the app after setup.
 
 ## Your first project
 
@@ -17,7 +22,7 @@ Use `Start_Windows.bat` to launch the app after setup.
 2. **Generate previews.** In **Project**, check **Use** for the episodes you want to browse. In **Proxy**, click **Generate / resume proxies**. A *proxy* is a smaller preview image used for browsing.
 3. **Choose frames.** In **Selection**, pick an episode and click the thumbnails you want. A green border means the frame is selected. The **Selected** tab shows your choices from all episodes.
 4. **Save full-resolution PNGs.** In **mpv / Capture**, choose **mpv** or **FFmpeg** and click **Capture all Selected**. Use **Open Capture folder** to find the files.
-5. **Crop or tag your images.** In **Cropper**, open a captured PNG, draw a rectangle, and click **Save crop**. To tag a character, first add the character with **Kelola…** in the character bar. In **Selection**, **Selected**, or **Cropper**, use the character's shortcut to tag the image in focus.
+5. **Crop or tag your images.** In **Cropper**, open a captured PNG, draw a rectangle, and click **Save crop**. To tag a character, first add the character with **Manage…** in the character bar. In **Selection**, **Selected**, or **Cropper**, use the character's shortcut to tag the focused image. Use **Export by character…** to organize copies of tagged images.
 
 ## Features
 
@@ -34,9 +39,8 @@ Use `Start_Windows.bat` to launch the app after setup.
 
 ## Help and reference
 
-- [Keyboard shortcuts](HOTKEYS.md) — press **F1** in the app to see the shortcut list.
-- [Opening or moving older projects](IMPORT_PROJECT_TUTORIAL.md) — back up your project folder before opening it in a newer version.
-- [Changelog](CHANGELOG.md) — version history and upgrade notes.
-- [Validation notes](VALIDATION.md) — test coverage and known limitations.
+- [Keyboard shortcuts](docs/HOTKEYS.md) — press **F1** in the app to see the shortcut list.
+- [Opening or moving older projects](docs/IMPORT_PROJECT_TUTORIAL.md) — back up your project folder before opening it in a newer version.
+- [Changelog](CHANGELOG.md) — version history, upgrade notes, and release validation.
 
 If mpv captures a nearby frame on a variable-frame-rate video, try **FFmpeg • frame index** in the capture tab. For other errors, see `%LOCALAPPDATA%\AnimeFrameStudio\logs\app.log`.

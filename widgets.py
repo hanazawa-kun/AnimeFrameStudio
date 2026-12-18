@@ -323,7 +323,7 @@ class Hotkeys(QObject):
         code=self.normalize(sequence.key(),sequence.keyboardModifiers())
         clash=next((b for b in self.bindings if b['code']==code and (b['tab']==tab or (not override and (b['tab'] is None or tab is None)))),None)
         if clash:
-            text=f"Hotkey bentrok: {key} ({label}) dengan {clash['label']}"
+            text=f"Shortcut conflict: {key} ({label}) is already assigned to {clash['label']}."
             self.conflicts.append(text);logger('hotkeys').warning('AFS-HK-001 %s',text)
             return False
         self.bindings.append(dict(code=code,key=key,label=label,fn=fn,tab=tab,typing=typing))

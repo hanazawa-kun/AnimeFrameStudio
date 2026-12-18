@@ -79,7 +79,7 @@ def test_proxy_capture_exact_cfr(project,qt,interval,tmp_path):
         assert times==[(root/f['png']).stat().st_mtime_ns for f in latest]
     fresh=core.rows(root,'SELECT * FROM videos')[0]
     assert core.proxy_video(job,fresh,opt,core.Tools())==count
-    with pytest.raises(ValueError,match='terkunci'):
+    with pytest.raises(ValueError,match='cannot change after proxy creation'):
         core.proxy_video(job,fresh,core.ProxyOptions(interval=7),core.Tools())
     core.export_manifest(job)
     assert (root/'selection_manifest.csv').is_file()
@@ -103,7 +103,7 @@ def test_source_mutation_rejected(project):
     root,job,v=project
     with open(v['path'],'ab') as f:
         f.write(b'changed')
-    with pytest.raises(RuntimeError,match='berubah'):
+    with pytest.raises(RuntimeError,match='Video changed after import'):
         core.proxy_video(job,v,core.ProxyOptions(),core.Tools())
 
 
@@ -312,9 +312,9 @@ def test_reorganize_collision_does_not_move_anything(project):
     with core.connect(root) as c:
         c.execute('UPDATE frames SET proxy=replace(proxy, ?, ?)',
                   (old.relative_to(root).as_posix()+'/',legacy.relative_to(root).as_posix()+'/'))
-    old.mkdir();(old/'existing.txt').write_text('jangan timpa')
+    old.mkdir();(old/'existing.txt').write_text('do not overwrite')
     with pytest.raises(FileExistsError):core.reorganize_outputs(job)
-    assert legacy.exists() and (old/'existing.txt').read_text()=='jangan timpa'
+    assert legacy.exists() and (old/'existing.txt').read_text()=='do not overwrite'
     assert core.rows(root,'SELECT proxy FROM frames ORDER BY n')[0]['proxy'].startswith(f'proxies/{v["id"]}/')
 
 
@@ -335,7 +335,7 @@ def test_reorganize_rename_failure_restores_prior_folders(project,monkeypatch):
     before=core.rows(root,'SELECT proxy,png FROM frames WHERE n=0')[0]
     original_rename=Path.rename
     def fail_second(self,dest):
-        if self==legacy_capture:raise PermissionError('Simulasi file PNG sedang dipakai')
+        if self==legacy_capture:raise PermissionError('Simulated PNG file lock')
         return original_rename(self,dest)
     monkeypatch.setattr(Path,'rename',fail_second)
     with pytest.raises(PermissionError):core.reorganize_outputs(job)
@@ -413,7 +413,7 @@ def test_gui_gallery_and_crop(project,qt,tmp_path,monkeypatch):
     real_open=Path.open
     def deny_crop(self,mode='r',*args,**kwargs):
         if mode=='xb' and self.name.endswith('_cropped.png'):
-            raise PermissionError('Akses folder crop ditolak (uji)')
+            raise PermissionError('Simulated denial of access to the crop folder')
         return real_open(self,mode,*args,**kwargs)
     monkeypatch.setattr(Path,'open',deny_crop)
     win.save_crop(True);wait_gui(qt,win)
