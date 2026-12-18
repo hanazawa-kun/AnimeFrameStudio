@@ -1,0 +1,2 @@
+PyQt6>=6.6,<7
+send2trash>=1.8
