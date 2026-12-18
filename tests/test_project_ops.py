@@ -25,8 +25,8 @@ def test_delete_goes_to_bin_database_last_and_videos_untouched(tmp_path):
     res = project_ops.delete_project(root, trash=bin_)
     assert not res.failed and video.exists()
     assert bin_.calls[-1] == 'project.sqlite3'
-    assert (tmp_path / 'bin' / 'captures').is_dir() and (tmp_path / 'bin' / 'project.sqlite3').is_file()   # recoverable
-    assert (root / 'notes.txt').read_text() == 'mine'                                                     # unknown file kept
+    assert (tmp_path / 'bin' / 'captures').is_dir() and (tmp_path / 'bin' / 'project.sqlite3').is_file()
+    assert (root / 'notes.txt').read_text() == 'mine'
     assert root.exists() and any('not removed' in n for n in res.notes)
 
 
@@ -44,7 +44,7 @@ def test_failure_is_reported_and_database_kept(tmp_path):
     root = make_project(tmp_path)
     res = project_ops.delete_project(root, trash=Bin(tmp_path / 'bin', fail={'captures'}))
     assert res.failed and res.failed[0].item == 'captures' and res.status.startswith('selesai dengan')
-    assert (root / 'project.sqlite3').exists()                                    # can be retried
+    assert (root / 'project.sqlite3').exists()
     res2 = project_ops.delete_project(root, trash=Bin(tmp_path / 'bin2'))
     assert not res2.failed and not root.exists()
 
@@ -62,12 +62,12 @@ def test_video_inside_project_folder_is_protected(tmp_path):
 
 def test_refuses_dangerous_roots_and_missing_trash(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
-        project_ops.validate_root(tmp_path)                                       # no project.sqlite3
+        project_ops.validate_root(tmp_path)
     root = make_project(tmp_path)
     monkeypatch.setattr(project_ops, 'send_to_trash', lambda p: (_ for _ in ()).throw(project_ops.TrashUnavailable('x')))
     with pytest.raises(project_ops.TrashUnavailable):
         project_ops.delete_project(root, trash=project_ops.send_to_trash)
-    assert (root / 'captures').exists()                                           # never permanent
+    assert (root / 'captures').exists()
 
 
 def test_symlink_root_refused(tmp_path):

@@ -7,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ['app_logging', 'tagging', 'tag_export', 'tag_io', 'project_ops', 'tagging_ui']
-REPORTERS = {'warning', 'error', 'exception', 'critical', 'debug', 'info', 'fail', 'warn', 'log', 'append'}   # append = recorded for a later report
+REPORTERS = {'warning', 'error', 'exception', 'critical', 'debug', 'info', 'fail', 'warn', 'log', 'append'}
 
 
 def handler_reports(handler):
@@ -25,12 +25,15 @@ def handler_reports(handler):
 @pytest.mark.parametrize('module', MODULES)
 def test_no_silent_except(module):
     path = ROOT / f'{module}.py'
-    source = path.read_text(encoding='utf-8')
-    lines = source.splitlines()
+    tree = ast.parse(path.read_text(encoding='utf-8'))
     bad = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.ExceptHandler) and not handler_reports(node):
-            if any('# intentional:' in lines[i] for i in range(node.lineno - 1, node.end_lineno)):
+    for statement in tree.body:
+        for node in ast.walk(statement):
+            if not isinstance(node, ast.ExceptHandler) or handler_reports(node):
+                continue
+            if (module == 'project_ops' and isinstance(statement, ast.FunctionDef)
+                    and statement.name == '_inside' and isinstance(node.type, ast.Name)
+                    and node.type.id == 'ValueError'):
                 continue
             bad.append(node.lineno)
     assert not bad, f'{module}.py: silent except at lines {bad}'
@@ -64,7 +67,7 @@ def test_log_dir_fallback_is_reported(tmp_path, monkeypatch):
     import app_logging
     blocker = tmp_path / 'file'
     blocker.write_text('x')
-    monkeypatch.setenv('AFS_LOG_DIR', str(blocker / 'sub'))          # cannot be created
+    monkeypatch.setenv('AFS_LOG_DIR', str(blocker / 'sub'))
     monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'local'))
     chosen = app_logging.setup()
     assert chosen == tmp_path / 'local' / 'AnimeFrameStudio' / 'logs'

@@ -3,7 +3,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-os.environ.setdefault("AFS_LOG_DIR",tempfile.mkdtemp(prefix="afs_test_logs_"))   # never write into the real profile
+os.environ.setdefault("AFS_LOG_DIR",tempfile.mkdtemp(prefix="afs_test_logs_"))
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pytest
 from PyQt6.QtCore import QSettings

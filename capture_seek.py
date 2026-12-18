@@ -9,7 +9,6 @@ import tempfile
 
 
 def command(mpv, source, n, fps, depth, compression, directory):
-    # Keep the reference script's order, timestamp precision and pixel formats.
     return [mpv, source, '--no-config', '--no-audio', '--sub-visibility=no',
             '--vo=image', '--vo-image-format=png',
             f'--vo-image-png-compression={compression}', '--hr-seek=yes',
@@ -59,8 +58,6 @@ def run(job, video, pending, opts, tools, title):
                 job.log(f'Retrying frame {n}: {exc}')
     saved=0
     errors=[]
-    # Threads orchestrate independent mpv OS processes, matching Pool.imap_unordered.
-    # Bound submission to one worker-sized batch so cancellation avoids a huge queue.
     with ThreadPoolExecutor(max_workers=workers,thread_name_prefix='capture-mpv-seek') as pool:
         remaining=iter(pending)
         active={pool.submit(extract,f):f['n'] for f in [next(remaining) for _ in range(workers)]}

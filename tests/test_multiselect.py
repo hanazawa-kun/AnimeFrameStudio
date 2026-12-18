@@ -95,20 +95,20 @@ def test_no_hotkey_conflicts(win):
 def test_drag_paints_same_state_and_is_one_undo_step(win, qt):
     show_selection_tab(qt, win)
     g = win.gallery
-    assert g.columns == 4                                                    # cells 0-3 on row 0, 4-5 on row 1
+    assert g.columns == 4
     mouse(g, QEvent.Type.MouseButtonPress, 1, LEFT, LEFT)
-    mouse(g, QEvent.Type.MouseMove, 3, NONE, LEFT)                           # one jump: cell 2 is filled along the path
+    mouse(g, QEvent.Type.MouseMove, 3, NONE, LEFT)
     mouse(g, QEvent.Type.MouseButtonRelease, 3, LEFT, NONE)
     assert db_selected(win) == {('vid1', n) for n in (1, 2, 3)}
     win.undo_selection()
-    assert db_selected(win) == set()                                       # the whole stroke is one undo step
+    assert db_selected(win) == set()
 
 
 def test_drag_follows_the_path_not_reading_order(win, qt):
     show_selection_tab(qt, win)
     g = win.gallery
     mouse(g, QEvent.Type.MouseButtonPress, 0, LEFT, LEFT)
-    mouse(g, QEvent.Type.MouseMove, 4, NONE, LEFT)                           # straight down one column
+    mouse(g, QEvent.Type.MouseMove, 4, NONE, LEFT)
     mouse(g, QEvent.Type.MouseButtonRelease, 4, LEFT, NONE)
     assert db_selected(win) == {('vid1', 0), ('vid1', 4)}
 
@@ -116,10 +116,10 @@ def test_drag_follows_the_path_not_reading_order(win, qt):
 def test_shift_click_range_follows_anchor_state(win, qt):
     show_selection_tab(qt, win)
     g = win.gallery
-    click(g, 1)                                                              # select 1 (anchor = selecting)
+    click(g, 1)
     click(g, 4, SHIFT)
     assert db_selected(win) == {('vid1', n) for n in (1, 2, 3, 4)}
-    click(g, 2)                                                              # deselect 2 (anchor = deselecting)
+    click(g, 2)
     click(g, 4, SHIFT)
     assert db_selected(win) == {('vid1', 1)}
 
@@ -130,7 +130,7 @@ def test_ctrl_click_marks_only_then_select_marked(win, qt):
     click(g, 0, CTRL); click(g, 2, CTRL); click(g, 5, CTRL)
     assert len(g.marked) == 3 and db_selected(win) == set()
     assert win.sel_mark_info.text() == 'Marked: 3'
-    click(g, 2, CTRL)                                                        # ctrl+click again unmarks
+    click(g, 2, CTRL)
     assert len(g.marked) == 2
     win.select_marked()
     assert db_selected(win) == {('vid1', 0), ('vid1', 5)} and not g.marked
@@ -160,7 +160,7 @@ def test_select_page_deselect_page_and_ctrl_a_hotkey(win, qt):
     assert len(win.gallery.marked) == 6
     keys(win, (Qt.Key.Key_D, CTRL))
     assert not win.gallery.marked
-    keys(win, (Qt.Key.Key_A, CTRL), (Qt.Key.Key_M, NOMOD))                  # M = Select marked
+    keys(win, (Qt.Key.Key_A, CTRL), (Qt.Key.Key_M, NOMOD))
     assert db_selected(win) == {('vid1', n) for n in range(6)}
 
 
@@ -205,10 +205,9 @@ def test_deselect_episode_all_and_capture_table(tmp_path, qt):
         win.tabs.setCurrentIndex(3); wait(qt, win)
         g = win.selected_gallery
         g.resize(1000, 900); g.relayout(); qt.processEvents()
-        g.focus_index = 0                                                    # focused image belongs to vid1
+        g.focus_index = 0
         win.deselect_episode_action()
         assert db_selected(win) == {('vid2', n) for n in range(4)}
-        # Capture tab: highlight the (only) remaining row, then Deselect episodes
         win.tabs.setCurrentIndex(4); qt.processEvents()
         assert win.capture_queue.rowCount() == 1
         win.capture_queue.selectRow(0)
@@ -221,24 +220,24 @@ def test_deselect_episode_all_and_capture_table(tmp_path, qt):
         confirmations = []
         win.confirm = lambda text: confirmations.append(text) or False
         win.undo_selection()
-        win.deselect_all()                                                   # declined: nothing changes
+        win.deselect_all()
         assert confirmations and len(db_selected(win)) == 4
     finally:
         win.writer.flush(); win.close()
 
 
 def test_cropper_multi_row_deselect(tmp_path, qt):
-    win = open_win(tmp_path, qt, selected=[('vid1', n) for n in range(4)])   # vid1 frames 0-3 have PNGs
+    win = open_win(tmp_path, qt, selected=[('vid1', n) for n in range(4)])
     try:
         win.tabs.setCurrentIndex(5); wait(qt, win)
         win.load_captures(0); wait(qt, win)
         assert win.capture_list.count() == 4
-        win.capture_list.clearSelection()                                    # the current row is highlighted by default
+        win.capture_list.clearSelection()
         win.capture_list.item(1).setSelected(True); win.capture_list.item(2).setSelected(True)
         win.deselect_crop_frames(); wait(qt, win)
         assert db_selected(win) == {('vid1', 0), ('vid1', 3)}
-        assert win.capture_list.count() == 2                                 # list reloaded without the deselected PNGs
-        with core.connect(win.root) as c:                                    # PNG files and records stay
+        assert win.capture_list.count() == 2
+        with core.connect(win.root) as c:
             assert c.execute('SELECT COUNT(*) FROM frames WHERE png IS NOT NULL AND video=?', ('vid1',)).fetchone()[0] == 4
     finally:
         win.writer.flush(); win.close()
@@ -246,7 +245,7 @@ def test_cropper_multi_row_deselect(tmp_path, qt):
 
 def test_actions_ignored_while_a_task_runs_and_without_targets(win, qt):
     show_selection_tab(qt, win)
-    win.deselect_marked()                                                    # nothing marked or focused: message only
+    win.deselect_marked()
     assert 'ditandai' in win.status.text()
     win.task = object()
     try:

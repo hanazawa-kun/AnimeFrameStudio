@@ -16,7 +16,7 @@ from app_logging import logger
 
 def _btn(text, fn=None):
     b = QPushButton(text)
-    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)          # keep keyboard focus on the image so digit hotkeys keep working
+    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     if fn:
         b.clicked.connect(fn)
     return b
@@ -242,7 +242,7 @@ class CropTagDialog(QDialog):
         return item
 
     def on_change(self, item):
-        if item.column() == 1:                                   # follow toggled: enable/disable the row's boxes
+        if item.column() == 1:
             follow = item.checkState() == Qt.CheckState.Checked
             self.table.blockSignals(True)
             for j in range(2, self.table.columnCount()):

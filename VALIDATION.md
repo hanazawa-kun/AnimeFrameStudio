@@ -1,6 +1,6 @@
 # Validation for v2.3
 
-Current revision: 5 pipeline tests and 5 existing frame-number tests pass. See README for coverage and limits. Real FFmpeg/FFprobe were executed on synthetic 10-bit MKV input. mpv command/scheduler tests use simulated PNG outputs because mpv is not installed. PyQt6 is unavailable, so the full prior GUI test suite has not been rerun. All Python files compile successfully.
+In the v2.3 validation run, five pipeline tests and five frame-number tests passed. `python -m unittest -v tests_ram_capture` covered RAM-backed input, deferred publication, frame counts, resume, FFmpeg capture, RAM limits, cancellation, and mpv arguments and scheduling. Real FFmpeg/FFprobe were executed on synthetic 10-bit MKV input. The mpv tests used simulated PNG outputs because mpv was unavailable. PyQt6 was also unavailable, so the full prior GUI suite was not rerun. All Python files compiled successfully.
 
 The source RAM endpoint was tested with concurrent byte ranges after the source file was removed. Proxy files were asserted to be published only after the decoding-complete event. Capture retry failures preserve the successfully committed frames and resume skips valid new-mechanism captures.
 

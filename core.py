@@ -198,7 +198,7 @@ def _stored_version(db):
         try:
             r = con.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
         except sqlite3.OperationalError:
-            return None  # empty or brand-new database without meta table
+            return None
         return r[0] if r else None
     finally:
         con.close()
@@ -256,7 +256,7 @@ def create_project(parent,name):
 OUTPUT_DEFAULTS = {'proxies':'proxies', 'captures':'captures', 'crops':'crops'}
 EPISODE_FOLDER_DEFAULT = '{project} - {season} - {ep}'
 OUTPUT_FIELDS = frozenset({'project','season','episode','ep','id'})
-LEGACY_EPISODE_TOKEN = 'E{episode}'   # old default; rendered as {ep} so non-numeric labels lose the stray 'E'
+LEGACY_EPISODE_TOKEN = 'E{episode}'
 
 def validate_folder_component(name):
     name = str(name)
@@ -305,12 +305,10 @@ def save_episode_templates(root,templates):
 def _render_episode_folder(template,title,video):
     vid=video.get('id',video.get('video'))
     if not vid:raise ValueError('Video has no ID for its episode folder.')
-    # Keep room for the season and episode even when an anime title is long.
     label = safe_name(video['episode'])[:24] if (video['episode'] or '').strip() else ''
     values = dict(project=safe_name(title)[:40],season=safe_name(video['season'] or 'S01')[:16],
                   episode=label or 'UNK',ep=episode_display(label),id=vid)
     name=template.replace(LEGACY_EPISODE_TOKEN,'{ep}').format_map(values)
-    # Windows paths and custom templates need a bounded, safe component.
     name=re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', name).strip(' .')[:100].rstrip(' .')
     return validate_folder_component(name)
 
@@ -384,7 +382,6 @@ def apply_episode_extraction(root,ids,prefix='',suffix='',pattern=''):
             found=c.execute('SELECT id,path FROM videos WHERE id=?',(vid,)).fetchone()
             if found is None:raise ValueError(f'Video not found: {vid}')
             video_rows.append(found)
-        # Validate every filename before the first update; rollback on any mismatch.
         prepared=[(extract_episode_filename(Path(v['path']).name,prefix,suffix,pattern),v['id'])
                   for v in video_rows]
         c.executemany("UPDATE videos SET episode=?,guess='manual: ekstrak nama file' WHERE id=?",prepared)
@@ -546,7 +543,6 @@ class Job:
             raise Cancelled('Canceled by user; valid completed results were preserved.')
 
     def stop(self):
-        # Worker polling performs terminate/kill; the GUI only sets an event.
         self.cancel.set()
 
     def close(self):
@@ -727,7 +723,6 @@ def proxy_video(job, v, opts, tools):
         raise ValueError('The sampling interval defines source frame indices and cannot change after proxy creation. Use a new project for another interval.')
     out=job.root/output_names(job.root)['proxies']/episode_folder(job.root,v,'proxies')
     cfg=opts.content()
-    # Directory renames do not trigger an expensive re-encode of complete proxies.
     force=bool(old and {k:value for k,value in old.items() if k!='output'} != json.loads(cfg))
     if force:
         job.log('Proxy profile changed. Rebuilding images while preserving selections and captured PNGs.')
@@ -787,7 +782,6 @@ def selected_videos(root):
 
 def parallel_videos(job, videos, fn, opts, tools):
     errors = []
-    # Episode-level parallelism; no time-segment seeks or giant per-frame task list.
     with ThreadPoolExecutor(max_workers=opts.workers) as pool:
         futures = {pool.submit(fn, job, v, opts, tools): v for v in videos}
         for fut in as_completed(futures):
@@ -808,7 +802,6 @@ def parallel_videos(job, videos, fn, opts, tools):
 
 
 def selection_expression(nums):
-    # Compact consecutive runs keep both expression evaluation and argv bounded.
     groups = []
     first = last = nums[0]
     for n in nums[1:] + [None]:
@@ -853,8 +846,6 @@ def capture_video(job, v, opts, tools):
     if opts.engine == 'mpv':
         import capture_seek
         return capture_seek.run(job,v,pending,opts,tools,title)
-    # 500 targets per pass also stays below Windows 32767-character command line limit.
-    # Most episode selections fit one pass. Document decode repetition for >500.
     for offset in range(0, len(pending), 500):
         job.check()
         chunk = pending[offset:offset+500]
@@ -943,7 +934,6 @@ def snapped_box(anchor, point, width, height, snap=4, aspect=None):
         aw, ah = aspect
         gcd = math.gcd(aw, ah)
         aw, ah = aw // gcd, ah // gcd
-        # Both dimensions must be divisible by snap without distorting the ratio.
         unit = math.lcm(snap // math.gcd(aw, snap), snap // math.gcd(ah, snap))
         bw, bh = aw * unit, ah * unit
         k = min(max(abs(dx)/bw, abs(dy)/bh), mw/bw, mh/bh)
@@ -953,8 +943,6 @@ def snapped_box(anchor, point, width, height, snap=4, aspect=None):
         h = min(round(abs(dy)/snap), mh//snap) * snap
     x, y = ax + sx*w, ay + sy*h
     left,top,right,bottom = int(min(ax,x)),int(min(ay,y)),int(max(ax,x)),int(max(ay,y))
-    # Snap controls size; if the pointer reaches an image edge, translate the
-    # snapped rectangle the last few pixels so its border can meet that edge.
     if w and point[0]>=width:
         left,right=width-w,width
     elif w and point[0]<=0:

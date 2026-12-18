@@ -31,7 +31,7 @@ def test_v1_to_v2_keeps_data_and_makes_backup(tmp_path):
     old = sqlite3.connect(str(backups[0]))
     assert old.execute("SELECT value FROM meta WHERE key='schema'").fetchone()[0] == '1'
     old.close()
-    core.init_project(root)                       # reopening v2 must not create another backup
+    core.init_project(root)
     assert len(list(root.glob('project.sqlite3.bak-v1-*'))) == 1
 
 

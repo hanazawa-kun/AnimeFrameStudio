@@ -77,7 +77,6 @@ class QuietJob:
     def close(self):
         pass
     def log(self, msg):
-        # Quiet jobs have no per-job file, but warnings/errors must still reach the application log.
         logger('job').info('%s', msg)
 
 
@@ -138,7 +137,6 @@ class CropCanvas(QWidget):
     def load(self, image, remember=False):
         old = self.box
         self.iw, self.ih = image.width(), image.height()
-        # Preview may be 8-bit; saving separately reloads source at original depth.
         self.pixmap = QPixmap.fromImage(image)
         self.box = old if remember and old and old[2] <= self.iw and old[3] <= self.ih else None
         self.history.clear()
@@ -249,7 +247,6 @@ class CropCanvas(QWidget):
         self.update()
 
 
-# QSizeF is imported here to keep the crop painter's float geometry explicit.
 from PyQt6.QtCore import QSizeF
 
 
@@ -905,7 +902,6 @@ class Studio(QMainWindow):
                     result_box[0]=result
                     self.refresh_videos(snapshot)
                 else:
-                    # A stopped operation can leave a valid prefix; load stats in another worker.
                     self.start_task('loading status',lambda j:self.video_summary(j.root),
                                     lambda snapshot:self.refresh_videos(snapshot),logged=False)
             if errors:
@@ -1118,7 +1114,6 @@ class Studio(QMainWindow):
         return QMessageBox.question(self,'Konfirmasi',text,QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,
                                     QMessageBox.StandardButton.No)==QMessageBox.StandardButton.Yes
 
-    # ---- bulk select / deselect ---------------------------------------------------------------
     def view_for_tab(self):
         return self.selected_gallery if self.tabs.currentIndex()==3 else self.gallery
 
@@ -1326,7 +1321,6 @@ class Studio(QMainWindow):
         self.ah.setEnabled(text=='Custom')
         self.canvas.aspect=None if text=='Free' else (self.aw.value(),self.ah.value()) if text=='Custom' else tuple(map(int,text.split(':')))
         self.canvas.snap=int(self.snap.currentText())
-        # Existing box remains inspectable; rules apply when drawing/resizing the next box.
 
     def update_crop_info(self):
         b=self.canvas.box
@@ -1540,7 +1534,6 @@ class Studio(QMainWindow):
         if not self.root:return
         rank={v['id']:i for i,v in enumerate(self.videos)}
         entries=sorted(self.selected_frames.values(),key=lambda f:(rank.get(f['video'],999999),f['n']))
-        # Labels may have been edited after a frame was selected.
         labels={v['id']:(v['season'],v['episode'],v['frame_offset']) for v in self.videos}
         for f in entries:
             if f['video'] in labels:f['season'],f['episode'],f['frame_offset']=labels[f['video']]
@@ -1558,7 +1551,6 @@ class Studio(QMainWindow):
         self.tabs.setTabText(3,f'4  Selected ({len(entries)})')
 
     def preview_frame(self,frame):
-        # Preview does not toggle selection (right click / Enter only).
         dialog=QDialog(self);dialog.setWindowTitle(f'{frame["season"]} E{frame["episode"]} • frame {frame["n"]+frame["frame_offset"]} (source {frame["n"]})')
         layout=QVBoxLayout(dialog);label=QLabel();label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pix=QPixmap(str(self.root/frame['proxy']))
@@ -1756,7 +1748,6 @@ class Studio(QMainWindow):
         focus(self.frame_scope,'E','Frame scope',7)
         focus(self.frame_delta,'D','Shift amount',7)
         for text in hk.conflicts:self.log.appendPlainText(text)
-        # Display all native navigation shortcuts too; no global letter shortcuts while typing.
         self.native_hotkeys='Gallery: arrows move focus; Space toggles; Enter previews; Home/End jump to ends; PageUp/PageDown scroll.\nGallery (Selection / Selected): click toggles; drag over thumbnails = same state for all; Shift+click = range; Ctrl+click or Shift+arrows = mark (blue); Ctrl+A = mark all; Ctrl+D = clear marks; Delete = deselect marked; Z = undo selection.\nCropper list / Capture table: Ctrl/Shift-click several rows, then Deselect frames / Deselect episodes.\nDialogs: Tab/Shift+Tab move between fields; Enter applies; Esc closes.\nTables: Ctrl/Shift-click selects multiple rows; F2 or double-click edits a cell.'
 
     def show_hotkeys(self):
@@ -1776,7 +1767,6 @@ class Studio(QMainWindow):
         layout=QVBoxLayout(dialog);text=QPlainTextEdit();text.setReadOnly(True);text.setPlainText('\n'.join(lines));layout.addWidget(text)
         close=button('Tutup [Esc]',dialog.accept);layout.addWidget(close);dialog.exec()
 
-    # ---- character tagging --------------------------------------------------------------------
     def new_bar(self):
         bar=CharacterBar(self);bar.auto.toggled.connect(self.tag_auto_set);self.tag_bars.append(bar);return bar
 
@@ -1990,7 +1980,6 @@ class Studio(QMainWindow):
             else:self.show_result('Ekspor per karakter',result)
         self.start_task('pratinjau ekspor' if preview else 'ekspor per karakter',work,done)
 
-    # ---- project deletion (Recycle Bin) -----------------------------------------------------
     def delete_project_action(self):
         if self.task:return
         if not self.root:

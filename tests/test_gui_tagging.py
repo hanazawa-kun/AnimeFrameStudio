@@ -48,24 +48,22 @@ def test_digit_hotkeys_tag_in_selected_tab_and_still_switch_tabs_elsewhere(win, 
     press(win, Qt.Key.Key_1)
     assert win.tag_map[key] == (oreki,)
     press(win, Qt.Key.Key_2)
-    assert win.tag_map[key] == (oreki, chitanda)                 # multi-tag
+    assert win.tag_map[key] == (oreki, chitanda)
     press(win, Qt.Key.Key_1)
-    assert win.tag_map[key] == (chitanda,)                       # toggle off
+    assert win.tag_map[key] == (chitanda,)
     press(win, Qt.Key.Key_1, Qt.KeyboardModifier.ShiftModifier)
-    assert win.tag_map[key] == (oreki,)                          # exclusive
+    assert win.tag_map[key] == (oreki,)
     press(win, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-    assert win.tag_map[key] == (chitanda,)                       # undo
+    assert win.tag_map[key] == (chitanda,)
     press(win, Qt.Key.Key_0)
     assert key not in win.tag_map
-    press(win, Qt.Key.Key_5)                                     # unassigned digit: message, no crash
+    press(win, Qt.Key.Key_5)
     assert 'hotkey 5' in win.status.text()
     win.tag_writer.flush(); QTest.qWait(30)
     assert tagging.all_frame_tags(win.root) == {}
     press(win, Qt.Key.Key_2); win.tag_writer.flush()
-    assert tagging.all_frame_tags(win.root)[key] == (chitanda,)  # persisted
-    # Ctrl+digit always switches tabs; plain digit tags here
+    assert tagging.all_frame_tags(win.root)[key] == (chitanda,)
     press(win, Qt.Key.Key_7, Qt.KeyboardModifier.ControlModifier); assert win.tabs.currentIndex() == 6
-    # outside tagging tabs the old plain-digit tab navigation still works
     win.tabs.setFocus(); press(win, Qt.Key.Key_3); assert win.tabs.currentIndex() == 2
     assert not win.errors, win.errors
 
@@ -75,12 +73,12 @@ def test_keypad_digits_and_typing_pause(win, qt):
     win.gallery.setFocus(); win.gallery.ensure_index(1); qt.processEvents()
     f = win.gallery.current(); key = (f['video'], f['n'])
     QTest.keyClick(win, Qt.Key.Key_1, Qt.KeyboardModifier.KeypadModifier)
-    assert key in win.tag_map                                    # numpad == number row
+    assert key in win.tag_map
     win.jump_frame.setFocus(); qt.processEvents()
     assert 'DIJEDA' in win.hotkey_state_text()
     before = dict(win.tag_map)
     QTest.keyClicks(win.jump_frame, '2')
-    assert win.tag_map == before and '2' in win.jump_frame.text()  # typing never tags
+    assert win.tag_map == before and '2' in win.jump_frame.text()
 
 
 def test_copy_previous_and_auto_advance(win, qt):
@@ -90,7 +88,7 @@ def test_copy_previous_and_auto_advance(win, qt):
     press(win, Qt.Key.Key_1)
     win.tag_auto_set(True)
     win.gallery.ensure_index(1); press(win, Qt.Key.Key_D)
-    assert win.gallery.focus_index == 2                           # auto-advance moved on
+    assert win.gallery.focus_index == 2
     assert win.tag_map[('vid1', 1)] == (oreki,)
     assert win.tag_map[('vid1', 0)] == (oreki,)
 
@@ -99,7 +97,7 @@ def test_hotkey_conflicts_never_raise_and_tab_wins(win):
     hk = win.hotkeys
     n = len(hk.bindings)
     assert hk.add('F8', 'dup', lambda: None) is False and len(hk.bindings) == n and hk.conflicts
-    assert hk.add('R', 'again', lambda: None, tab=1) is False       # same tab, same key
+    assert hk.add('R', 'again', lambda: None, tab=1) is False
     assert hk.add('1', 'tab override', lambda: None, tab=4, override=True) is True
 
 
@@ -112,7 +110,7 @@ def test_crop_dialog_state_and_label(win, qt):
     d = CropTagDialog(win, {'video': 'vid1', 'n': 0, 'frame_offset': 0})
     assert d.table.rowCount() == 1 and d.table.item(0, 1).checkState() == Qt.CheckState.Checked
     d.table.item(0, 1).setCheckState(Qt.CheckState.Unchecked)
-    d.table.item(0, 3).setCheckState(Qt.CheckState.Checked)       # add Chitanda to the custom set
+    d.table.item(0, 3).setCheckState(Qt.CheckState.Checked)
     d.table.item(0, 2).setCheckState(Qt.CheckState.Unchecked)
     d.save()
     assert tagging.crop_tag_state(root, [cid])[cid] == (True, (b,))

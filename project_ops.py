@@ -18,7 +18,7 @@ class TrashUnavailable(RuntimeError):
 
 def trash_available():
     try:
-        import send2trash  # noqa: F401
+        import send2trash
         return True
     except ImportError as exc:
         logger().warning('AFS-DEL-006 send2trash is not installed: %s', exc)
@@ -93,10 +93,10 @@ def _inside(path, folder):
         Path(path).resolve().relative_to(Path(folder).resolve())
         return True
     except ValueError:
-        return False  # intentional: relative_to raises ValueError when path is outside folder
+        return False
     except OSError as exc:
         logger().warning('AFS-DEL-008 Cannot resolve %s: %s', path, exc)
-        return True   # unknown location: treat as protected rather than risk deleting a source video
+        return True
 
 
 def inventory(root):
@@ -170,7 +170,7 @@ def delete_project(root, trash=send_to_trash, check=lambda: None, progress=lambd
             raise
         except OSError as exc:
             result.fail(target.name, exc, 'AFS-DEL-002')
-        except Exception as exc:  # send2trash raises its own error types
+        except Exception as exc:
             result.fail(target.name, f'{type(exc).__name__}: {exc}', 'AFS-DEL-003')
     if lock.exists():
         try:

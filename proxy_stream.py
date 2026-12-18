@@ -58,7 +58,6 @@ class RamBudget:
 
 
 def _metadata(job, tools, path):
-    # The same header fields and FPS formula as proxy_engine.get_video_info.
     import json
     payload=job.run([tools.ffprobe,'-v','error','-select_streams','v:0',
         '-show_entries','format=duration:stream=r_frame_rate,avg_frame_rate',
@@ -128,7 +127,7 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
                     if abort.is_set() or job.cancel.is_set():
                         continue
                     if n in produced:
-                        continue  # The attached script keeps the first filename on overlap.
+                        continue
                     produced.add(n)
                     dest=output/f'p{n//opts.interval:08}.webp'
                     if force or not (dest.exists() and valid_webp(dest)):
@@ -152,7 +151,6 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
             write_error.append(exc)
             abort.set()
             buffer.wake()
-            # Drain enqueued data so blocked decoders can exit promptly.
             while True:
                 item=pending.get()
                 if item is sentinel:
@@ -160,16 +158,15 @@ def _run_staged(job, video, opts, tools, output, force, source, source_size):
                 buffer.release(len(item[1]))
 
     writer_thread=threading.Thread(target=writer,name='proxy-hdd-writer',daemon=True)
-    # Publication starts only once all segment decoders have completed.
     writer_started=False
 
     def segment(entry):
         seg,start_frame,seek,length=entry
-        timeout=max(180,length*8+180)  # Same timeout as the attached script.
+        timeout=max(180,length*8+180)
         cmd=proxy_engine.build_ffmpeg_command(source,'-',seek,length,opts.interval,
             opts.quality,'yuv444p',True,opts.divisor,False,internal)
         cmd[0]=tools.ffmpeg
-        cmd[-2]='image2pipe'  # The only necessary change: write WebP into RAM.
+        cmd[-2]='image2pipe'
         flags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
         for attempt in range(1,proxy_engine.MAX_RETRIES_PER_SEGMENT+2):
             job.check()

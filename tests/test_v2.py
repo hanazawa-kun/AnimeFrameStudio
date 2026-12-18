@@ -17,7 +17,6 @@ from test_pipeline import project,qt,wait_gui
 def long_video(tmp_path):
     root=core.init_project(tmp_path/'p');folder=tmp_path/'source';folder.mkdir()
     video=folder/'01.mkv'
-    # 385 = 12 complete segments of 32 + one partial tail. B-frame reordered codec.
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i',
         'testsrc2=size=160x90:rate=24','-frames:v','385','-vf',
         "setpts='if(lt(N,100),N/(24*TB),(100/24+(N-100)/17)/TB)+2/TB'",
@@ -77,12 +76,10 @@ def test_old_project_nc_label_capture(project,qt):
     v=core.rows(root,'SELECT * FROM videos WHERE id=?',(v['id'],))[0]
     core.proxy_video(job,v,core.ProxyOptions(threads=2),core.Tools())
     core.set_selected(root,[(v['id'],0)],True)
-    # An older project with a blank label must capture without the user's traceback.
     core.capture_video(job,v,core.CaptureOptions(engine='ffmpeg',threads=2),core.Tools())
     ep=core.rows(root,'SELECT episode FROM videos WHERE id=?',(v['id'],))[0]['episode']
     assert ep=='00NC'
     assert ep in core.rows(root,'SELECT png FROM frames WHERE n=0 AND video=?',(v['id'],))[0]['png']
-    # Exercise the user's GUI route with an already imported, blank episode.
     with core.connect(root) as c:
         c.execute('UPDATE videos SET episode=? WHERE id=?', ('',v['id']))
     win=Studio();errors=[];win.warn=errors.append
@@ -183,21 +180,17 @@ def test_gui_toggle_group_capture_unchecked_and_hotkeys(project,qt):
         win.toggle_frame(win.gallery.entries[1]);win.writer.flush();QTest.qWait(60)
         win.tabs.setCurrentIndex(3);qt.processEvents()
         assert len(win.selected_gallery.groups)==2
-        # The old project checkbox must not accidentally suppress Selected captures.
         win.check_all(False);win.engine.setCurrentIndex(0);win.run_capture();wait_gui(qt,win)
         assert len(core.rows(root,'SELECT n FROM frames WHERE png IS NOT NULL'))==2
         assert win.tabs.currentIndex()==5
         assert len(win.crop_rows)==2
-        # Deselect removes it from active crop list without deleting master PNG.
         f=next(iter(win.selected_frames.values()));win.toggle_frame(f);win.writer.flush()
         win.load_captures(0);wait_gui(qt,win)
         assert len(win.crop_rows)==1
         assert len(core.rows(root,'SELECT n FROM frames WHERE png IS NOT NULL'))==2
-        # Typing a shortcut letter must not activate the corresponding global/tab action.
         win.tabs.setCurrentIndex(6);win.ffmpeg_path.setFocus();win.ffmpeg_path.selectAll()
         QTest.keyClicks(win.ffmpeg_path,'123RSP');assert win.ffmpeg_path.text()=='123RSP'
         assert win.tabs.currentIndex()==6
-        # Single-key tab navigation works outside editors.
         win.tabs.setFocus();QTest.keyClick(win.tabs,Qt.Key.Key_3);wait_gui(qt,win)
         assert win.tabs.currentIndex()==2
         assert not errors,errors
@@ -209,7 +202,6 @@ def test_gui_toggle_group_capture_unchecked_and_hotkeys(project,qt):
 
 def test_virtual_unpaged_bounded_cache(project,qt):
     root,job,v=project;core.proxy_video(job,v,core.ProxyOptions(),core.Tools())
-    # 30,000 metadata rows, one tiny existing proxy reused for the UI scalability fixture.
     with core.connect(root) as c:
         c.executemany('INSERT OR IGNORE INTO frames(video,n,proxy) VALUES(?,?,?)',
             [(v['id'],n,f'proxies/{v["id"]}/p00000000.webp') for n in range(30000)])
@@ -260,7 +252,6 @@ def test_bulk_dialog_and_single_key_settings(project,qt):
             dialog=QApplication.activeModalWidget()
             checks=dialog.findChildren(QCheckBox);checks[0].setChecked(True);checks[1].setChecked(True)
             edits=dialog.findChildren(QLineEdit)
-            # QSpinBox children contain internal QLineEdits; use standalone parent filter.
             edits=[w for w in edits if not isinstance(w.parent(),QSpinBox)]
             edits[0].setText('S09');edits[1].setText('EP');edits[-1].setText('Edited title')
             combos=dialog.findChildren(QComboBox);combos[0].setCurrentIndex(1)

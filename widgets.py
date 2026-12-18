@@ -51,8 +51,6 @@ class SelectionWriter(QThread):
                 logger('writer').error('AFS-WRT-001 %s write failed: %s',self.noun,e,exc_info=True)
             for _ in range(count):self.queue.task_done()
             self.acknowledged.emit(batch,error)
-            # GUI and producer can enqueue concurrently; inspect unfinished_tasks
-            # under Queue.mutex to avoid clearing the flush barrier too early.
             with self.state_lock:
                 self.outstanding-=count
                 if not self.outstanding:self.empty.set()
@@ -110,7 +108,7 @@ class VirtualGallery(QAbstractScrollArea):
     preview=pyqtSignal(object)
     activated=pyqtSignal(object)
     focus_changed=pyqtSignal()
-    set_many=pyqtSignal(list,bool,bool)     # frames, selected value, continues the previous undo step
+    set_many=pyqtSignal(list,bool,bool)
     marks_changed=pyqtSignal()
     def __init__(self,cache,selected_keys):
         super().__init__();self.cache=cache;self.selected_keys=selected_keys;self.badge_fn=None
@@ -178,7 +176,6 @@ class VirtualGallery(QAbstractScrollArea):
         self.viewport().update();self.focus_changed.emit()
     def current(self):
         return self.entries[self.focus_index] if 0<=self.focus_index<len(self.entries) else None
-    # ---- marks (blue highlight) = multi-select for batch buttons -------------------------------
     def marked_entries(self):
         return [f for f in self.entries if (f['video'],f['n']) in self.marked]
     def toggle_mark(self,index):
@@ -261,12 +258,9 @@ class VirtualGallery(QAbstractScrollArea):
         if i<0:return
         left=event.button()==Qt.MouseButton.LeftButton;mods=event.modifiers()
         if left and mods & Qt.KeyboardModifier.ControlModifier:
-            # Ctrl+click: mark / unmark only; the selection itself is not touched.
             self.focus_index=i;self.anchor=i;self.anchor_value=None;self.paint_value=None
             self.toggle_mark(i);self.focus_changed.emit();return
         if left and mods & Qt.KeyboardModifier.ShiftModifier and 0<=self.anchor<len(self.entries):
-            # Shift+click: range from the anchor. After a plain click the range takes the anchor's new
-            # state (select or deselect); after a Ctrl+click it marks the range.
             self.focus_index=i;self.paint_value=None;lo,hi=sorted((self.anchor,i))
             self.viewport().update();self.focus_changed.emit()
             if self.anchor_value is None:self.mark_range(lo,hi)
@@ -295,7 +289,6 @@ class VirtualGallery(QAbstractScrollArea):
         self.paint_value=None;self.paint_seen=set();self.last_pos=None
         super().mouseReleaseEvent(event)
     def mouseDoubleClickEvent(self,event):
-        # A double click is two explicit toggles, never an implicit third action.
         self.mousePressEvent(event)
     def keyPressEvent(self,event):
         key=event.key();index=max(0,self.focus_index)

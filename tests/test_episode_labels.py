@@ -22,7 +22,7 @@ def add_video(root, vid, name, season='S01', episode=''):
     ('Hyouka OVA 2.mkv', 'OVA02'),
     ('Hyouka [Special].mkv', 'SP'),
     ('Hyouka_BD_Vol.1_Ch.2.mkv', ''),
-    ('Hyouka [BDRip 1080p x265 E-AC3].mkv', ''),       # audio codec 'E-AC3' is not an episode
+    ('Hyouka [BDRip 1080p x265 E-AC3].mkv', ''),
     ('Hyouka [1080p x264 AAC].mkv', ''),
 ])
 def test_guess_episode(name, expected):
@@ -48,7 +48,7 @@ def test_unrecognised_files_get_readable_unique_labels(tmp_path):
 
 
 def test_guessed_label_that_is_already_used_falls_back_instead_of_duplicating(tmp_path):
-    root = make_project(tmp_path)                        # vid1 already is S01 / 01
+    root = make_project(tmp_path)
     add_video(root, 'b1', 'Hyouka - 01 [alt].mkv')
     core.ensure_episode_labels(root, core.rows(root, "SELECT * FROM videos WHERE id='b1'"))
     assert core.rows(root, "SELECT episode FROM videos WHERE id='b1'")[0]['episode'] == 'UNK01'
@@ -65,9 +65,9 @@ def test_unknown_numbering_is_per_season(tmp_path):
 def test_folder_names_numeric_unchanged_and_names_lose_the_stray_E(tmp_path):
     root = make_project(tmp_path)
     add_video(root, 'd1', 'x.mkv', episode='UNK01')
-    add_video(root, 'd2', 'y.mkv', episode='')           # old projects: proxy stage used 'TanpaEpisode'
+    add_video(root, 'd2', 'y.mkv', episode='')
     folders = core.episode_folders(root, 'captures')
-    assert folders['vid1'] == 'Hyouka - S01 - E01'        # existing numeric folders keep their names
+    assert folders['vid1'] == 'Hyouka - S01 - E01'
     assert folders['d1'] == 'Hyouka - S01 - UNK01'
     assert folders['d2'] == 'Hyouka - S01 - UNK'
 
@@ -90,16 +90,15 @@ def test_custom_templates_still_validate_and_ep_is_available():
 
 def test_repair_replaces_only_old_automatic_labels(tmp_path):
     root = make_project(tmp_path)
-    add_video(root, 'f1', 'Hyouka - 05 [BD].mkv', episode='SRC54DFA3FA')       # the reported 'ESRC54DFA3FA'
+    add_video(root, 'f1', 'Hyouka - 05 [BD].mkv', episode='SRC54DFA3FA')
     add_video(root, 'f2', 'Weird_Name.mkv', episode='SRCAB12CD34')
     add_video(root, 'f3', 'Other.mkv', episode='TanpaEpisode')
-    add_video(root, 'f4', 'Keep.mkv', episode='Final Episode')                  # edited by the user: untouched
+    add_video(root, 'f4', 'Keep.mkv', episode='Final Episode')
     changes = core.repair_auto_labels(root)
     got = {r['id']: r['episode'] for r in core.rows(root, 'SELECT id,episode FROM videos')}
-    # unknown files are numbered in filename order: Other.mkv before Weird_Name.mkv
     assert got['f1'] == '05' and got['f3'] == 'UNK01' and got['f2'] == 'UNK02' and got['f4'] == 'Final Episode'
     assert got['vid1'] == '01' and len(changes) == 3
-    assert core.repair_auto_labels(root) == []                                   # idempotent
+    assert core.repair_auto_labels(root) == []
     assert core.episode_folders(root, 'captures')['f1'] == 'Hyouka - S01 - E05'
 
 

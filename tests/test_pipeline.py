@@ -53,7 +53,6 @@ def test_proxy_capture_exact_cfr(project,qt,interval,tmp_path):
     assert [f['n'] for f in fs]==list(range(0,48,interval))
     targets=[fs[0]['n'],fs[len(fs)//2]['n'],fs[-1]['n']]
     core.set_selected(root,[(v['id'],n) for n in targets],True)
-    # Every source frame losslessly converted to RGB8 by a separate reference run.
     ref=tmp_path/'ref';ref.mkdir()
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',v['path'],
         '-fps_mode','passthrough','-pix_fmt','rgb24','-start_number','0',str(ref/'%03d.png')],check=True)
@@ -74,7 +73,6 @@ def test_proxy_capture_exact_cfr(project,qt,interval,tmp_path):
                 assert core.png_header(out)==(64,64,16)
                 reload=QImage(str(out))
                 assert reload==crop
-        # Resume capture leaves existing file untouched.
         latest=core.rows(root,'SELECT * FROM frames WHERE png IS NOT NULL ORDER BY n')
         times=[(root/f['png']).stat().st_mtime_ns for f in latest]
         assert core.capture_video(job,v,core.CaptureOptions(engine='ffmpeg',depth=depth,threads=2),core.Tools())==0
@@ -361,7 +359,6 @@ def test_gui_gallery_and_crop(project,qt,tmp_path,monkeypatch):
     core.set_selected(root,[(v['id'],0),(v['id'],24)],True)
     core.capture_video(job,v,core.CaptureOptions(engine='ffmpeg',depth=16,threads=2),core.Tools())
     win=Studio()
-    # Avoid a modal hang and fail tests on reported worker errors.
     errors=[];win.warn=errors.append
     win.attach_project(root)
     wait_gui(qt,win)

@@ -43,7 +43,7 @@ def export_tags(root, path, video_ids=None):
             total += 1
             for i in ids:
                 per[i] = per.get(i, 0) + 1
-        for (vid, n), lst in sorted(custom.items(), key=lambda kv: kv[0][1]):  # custom crop tags on untagged frames
+        for (vid, n), lst in sorted(custom.items(), key=lambda kv: kv[0][1]):
             if vid == v['id'] and (vid, n) not in tags:
                 items.append(dict(source_frame=n, display_frame=n + v['frame_offset'], png=png.get((vid, n)), tags=[], crops=lst))
         if items:

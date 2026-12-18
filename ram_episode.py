@@ -34,7 +34,6 @@ def available_memory():
 def stage_episode(job, path, maximum):
     source = Path(path)
     size = source.stat().st_size
-    # Leave at least 64 MiB inside the budget for encoded output and OS headroom.
     if size + 64*1024*1024 > maximum:
         raise MemoryError('Episode does not fit RAM budget. Increase Proxy RAM budget; no disk fallback is used.')
     free = available_memory()

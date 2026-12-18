@@ -20,10 +20,9 @@ def test_round_trip_into_fresh_project(tmp_path):
     doc = json.loads(out.read_text(encoding='utf-8'))
     assert doc['format'] == tag_io.FORMAT and not out.read_bytes().startswith(b'\xef\xbb\xbf')
     other = make_project(tmp_path / 'second')
-    # same ids for video; characters unknown there
     res = tag_io.import_tags(other, out)
     assert res.failed and 'character not in project' in res.failed[0].reason
-    assert tagging.all_frame_tags(other) == {}                                  # nothing committed
+    assert tagging.all_frame_tags(other) == {}
     missing = tag_io.missing_characters(other, out)
     assert {m['name'] for m in missing} == {'Oreki Houtarou', 'Chitanda Eru'}
     add_crop(other, 0)

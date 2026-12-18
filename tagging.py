@@ -154,7 +154,6 @@ def set_frame_tags(root, assignments):
         set_frame_tags_con(c, assignments)
 
 
-# ---- crops: inherit the frame's tags unless customized -------------------------------------------
 def crop_tag_state(root, crop_ids):
     """{crop id: (custom?, tuple(ids))}; inherited crops report the frame's tags."""
     out = {}

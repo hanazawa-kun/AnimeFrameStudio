@@ -16,10 +16,9 @@ def test_characters_hotkeys_and_validation(tmp_path):
     with pytest.raises(ValueError, match='digit 1-9'):
         tagging.update_character(root, b['id'], hotkey='Q')
     tagging.update_character(root, b['id'], hotkey='9')
-    tagging.set_archived(root, a['id'], True)       # frees hotkey 1
+    tagging.set_archived(root, a['id'], True)
     c = tagging.add_character(root, 'Fukube Satoshi')
     assert c['hotkey'] == '1'
-    # unsafe / reserved names get safe, unique slugs
     x = tagging.add_character(root, 'A/B'); y = tagging.add_character(root, 'A_B')
     assert x['slug'] == 'A_B' and y['slug'] == 'A_B-2'
     assert tagging.add_character(root, 'CON')['slug'] == 'CON_'
@@ -39,7 +38,7 @@ def test_multi_tag_idempotent_and_restrict(tmp_path):
     tagging.merge_characters(root, b['id'], a['id'])
     assert tagging.all_frame_tags(root)[key] == (a['id'],)
     with pytest.raises(sqlite3.IntegrityError):
-        tagging.set_frame_tags(root, {('vid1', 999): [a['id']]})   # unknown frame
+        tagging.set_frame_tags(root, {('vid1', 999): [a['id']]})
     tagging.set_frame_tags(root, {key: []})
     tagging.delete_character(root, a['id'])
 
@@ -69,12 +68,12 @@ def test_crop_inherit_override_reset_freeze(tmp_path):
     a = tagging.add_character(root, 'A'); b = tagging.add_character(root, 'B')
     cid, _ = add_crop(root, 0)
     tagging.set_frame_tags(root, {('vid1', 0): [a['id']]})
-    assert tagging.crop_tag_state(root, [cid])[cid] == (False, (a['id'],))          # inherits
+    assert tagging.crop_tag_state(root, [cid])[cid] == (False, (a['id'],))
     tagging.set_crop_tags(root, cid, [b['id']])
     tagging.set_frame_tags(root, {('vid1', 0): [a['id'], b['id']]})
-    assert tagging.crop_tag_state(root, [cid])[cid] == (True, (b['id'],))           # custom wins
+    assert tagging.crop_tag_state(root, [cid])[cid] == (True, (b['id'],))
     tagging.set_crop_tags(root, cid, [])
-    assert tagging.crop_tag_state(root, [cid])[cid] == (True, ())                   # explicitly none
+    assert tagging.crop_tag_state(root, [cid])[cid] == (True, ())
     tagging.reset_crop_tags(root, [cid])
     assert tagging.crop_tag_state(root, [cid])[cid] == (False, (a['id'], b['id']))
     assert tagging.freeze_crop_tags(root, 'vid1', 0) == 1
